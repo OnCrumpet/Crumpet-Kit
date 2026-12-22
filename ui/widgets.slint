@@ -1,0 +1,1211 @@
+// The small pieces every page is built from: buttons, chips, switches, the search
+// field, progress and the marks that say something is happening or done.
+
+import { Theme } from "theme.slint";
+
+// Something that did not work, as Crumpet Fetch tells it (see its `told`): one short
+// line, the rest for whoever asks, and what would put it right as the words for a
+// button ("" where the page's own button, "Try again", is the way on, or where
+// there is nothing to press). `log` says there is a log worth reading.
+export struct Problem {
+    summary: string,
+    detail: string,
+    action-label: string,
+    log: bool,
+}
+
+// One thing a sandboxed app asks leave for, under the fact that says it is sandboxed.
+export struct SafetyPermission {
+    // 0 a protection, 1 worth knowing, 2 a risk.
+    mark: int,
+    // What it is about: "Files", "Network".
+    about: string,
+    text: string,
+}
+
+// One thing a source does, or does not do, to keep the person safe.
+export struct SafetyFact {
+    // 0 a protection, 1 worth knowing, 2 a risk.
+    mark: int,
+    // What it is about, for its caption: 0 the source's review, 1 who builds it,
+    // 2 how the download is checked, 3 what the app can reach, 4 who updates it,
+    // 5 who publishes it, 6 anything else.
+    about: int,
+    text: string,
+    permissions: [SafetyPermission],
+}
+
+// The quiet sounds of pressing and switching (src/sound.rs). The app says what to do
+// with them: `kit::sounds`.
+export global Sounds {
+    // Make a sound: 0 the highlight moved, 1 a press, 2 stepping back, 3 a switch.
+    callback play(int);
+}
+
+export component AppIcon inherits Rectangle {
+    in property <string> initials;
+    in property <color> tint;
+    in property <image> icon;
+    in property <length> size: 44px;
+    // How many times as wide as it is high: more than 1 where a game's wide art is
+    // shown whole, not as the square cut from its middle.
+    in property <float> wide: 1;
+    property <bool> has-picture: icon.width > 0;
+    // The picture is a good deal smaller than the box (a site's 180-pixel icon in a
+    // TV's large preview): it is drawn at its own size on a plate of the app's
+    // colour, sharp, and not stretched to a blur.
+    property <bool> little: has-picture && wide <= 1 && icon.width * 1px < root.width * 0.8;
+    width: size * wide;
+    height: size;
+    border-radius: wide > 1 ? size * 0.1 : size * 0.26;
+    clip: true;
+    // Until (or unless) a picture arrives: the app's initials on its own colour.
+    background: has-picture && !little ? Theme.surface-2 : @linear-gradient(135deg, tint.brighter(25%) 0%, tint.darker(35%) 100%);
+    if !has-picture : Text {
+        text: initials;
+        color: white;
+        font-size: size * 0.4;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if has-picture && !little : Image {
+        source: icon;
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+    }
+    if little : Rectangle {
+        width: min(icon.width * 1px, root.width * 0.8) + root.size * 0.08;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width * 0.22;
+        clip: true;
+        background: #ffffff14;
+        Image {
+            source: icon;
+            width: min(icon.width * 1px, root.width * 0.8);
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            image-fit: contain;
+        }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.text-dim;
+    in property <length> font-size: Theme.text-tiny;
+    height: font-size * 2;
+    border-radius: self.height / 2;
+    background: tone.with-alpha(0.14);
+    HorizontalLayout {
+        padding-left: root.font-size * 0.8;
+        padding-right: root.font-size * 0.8;
+        Text {
+            text: root.text;
+            color: tone;
+            font-size: root.font-size;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component ChoiceChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    // A font to draw the words in, where the usual one may lack them (a language's
+    // own name, in its own writing). Empty for the usual one.
+    in property <string> font-family;
+    callback clicked;
+    height: 32px;
+    border-radius: 16px;
+    background: selected ? Theme.accent : ta.has-hover ? Theme.surface-2 : Theme.surface;
+    // The keyboard's ring shows on a chosen chip too.
+    border-width: fs.has-focus ? 2px : selected ? 0px : 1px;
+    border-color: fs.has-focus ? Theme.focus : Theme.edge;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-item-selected: selected;
+    accessible-action-default => { root.clicked(); }
+    animate background { duration: Theme.quick; }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        ta := TouchArea {
+            // On a phone, presses are taken over at least 44 px each way around what
+            // is drawn (see Theme.hit).
+            x: min(0px, (root.width - Theme.hit) / 2);
+            y: min(0px, (root.height - Theme.hit) / 2);
+            width: max(root.width, Theme.hit);
+            height: max(root.height, Theme.hit);
+            mouse-cursor: pointer;
+            clicked => {
+                Sounds.play(1);
+                root.clicked();
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text {
+            text: root.text;
+            font-family: root.font-family;
+            color: selected ? Theme.on-accent : Theme.text;
+            font-size: Theme.text-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Something pressed that is not drawn as a button: a link, "Show all", a picture.
+// Put where a TouchArea would go (it fills what holds it, which carries the name a
+// screen reader says). Tab reaches it, Return or Space presses it, and a ring drawn
+// just outside it shows where the keyboard is, so a person without a mouse can do
+// everything a person with one can.
+export component Press inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <MouseCursor> mouse-cursor: pointer;
+    // Matches the corners of what it lies on.
+    in property <length> ring-radius: 6px;
+    // For what cuts off anything drawn outside it (a picture with rounded corners): the
+    // ring goes just inside instead, two-toned so it shows on a picture of any colour.
+    in property <bool> ring-inside;
+    out property <bool> has-hover: ta.has-hover;
+    out property <bool> pressed: ta.pressed;
+    out property <bool> has-focus: fs.has-focus;
+    callback clicked;
+    forward-focus: fs;
+    // Outside the thing pressed, so whatever is drawn on it does not cover the ring.
+    if fs.has-focus && !root.ring-inside : Rectangle {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+        border-width: 2px;
+        border-color: Theme.focus;
+        border-radius: root.ring-radius + 3px;
+    }
+    if fs.has-focus && root.ring-inside : Rectangle {
+        border-width: 3px;
+        border-color: Theme.focus;
+        border-radius: root.ring-radius;
+        Rectangle {
+            x: 3px;
+            y: 3px;
+            width: parent.width - 6px;
+            height: parent.height - 6px;
+            border-width: 2px;
+            border-color: Theme.bg;
+            border-radius: max(0px, root.ring-radius - 3px);
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        ta := TouchArea {
+            // On a phone, presses are taken over at least 44 px each way around what
+            // is drawn (see Theme.hit).
+            x: min(0px, (root.width - Theme.hit) / 2);
+            y: min(0px, (root.height - Theme.hit) / 2);
+            width: max(root.width, Theme.hit);
+            height: max(root.height, Theme.hit);
+            enabled: root.enabled;
+            mouse-cursor: root.mouse-cursor;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    // The filled colour is for the one thing a page is for (Install, Save); every
+    // other button is plain unless it says otherwise.
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    in property <length> font-size: Theme.text-label;
+    // 0 to 1 while the button's own action is under way: it fills like a progress bar.
+    in property <float> progress: -1;
+    // A picture in place of words, for a button that has none (the favourite star).
+    in property <image> icon;
+    in property <color> icon-color: Theme.text;
+    callback clicked;
+    // Whether the keyboard is on it: a question can move between its answers.
+    out property <bool> has-focus: fs.has-focus;
+    forward-focus: fs;
+    height: font-size * 2.9;
+    border-radius: Theme.corner;
+    clip: root.progress >= 0;
+    // A press shows in the button's colour, not its size. Drawn a little smaller
+    // (as it once was while pressed), a button is drawn through a scaled layer, and
+    // on some screens its words came out smeared, pressed or not.
+    if root.progress >= 0 : Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.progress, 0.03, 1.0);
+        height: parent.height;
+        background: Theme.accent.with-alpha(0.32);
+        animate width { duration: Theme.smooth; easing: ease-out; }
+    }
+    // One that cannot be pressed yet is an outline only, unlike one under the pointer.
+    background: !enabled ? transparent : primary ? (ta.pressed ? Theme.accent.darker(15%) : ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : (ta.pressed ? Theme.stroke : ta.has-hover ? Theme.surface-2 : Theme.surface);
+    border-width: fs.has-focus ? 2px : primary && enabled ? 0px : 1px;
+    border-color: fs.has-focus ? Theme.focus : !enabled ? Theme.stroke : root.danger ? Theme.bad : Theme.edge;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    animate background { duration: Theme.quick; }
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        ta := TouchArea {
+            // On a phone, presses are taken over at least 44 px each way around what
+            // is drawn (see Theme.hit).
+            x: min(0px, (root.width - Theme.hit) / 2);
+            y: min(0px, (root.height - Theme.hit) / 2);
+            width: max(root.width, Theme.hit);
+            height: max(root.height, Theme.hit);
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => {
+                Sounds.play(1);
+                root.clicked();
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: root.font-size * 1.4;
+        padding-right: root.font-size * 1.4;
+        Text {
+            text: root.text;
+            color: !root.enabled ? Theme.text-dim : root.primary ? Theme.on-accent : root.danger ? Theme.bad : Theme.text;
+            font-size: root.font-size;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    if root.text == "" && root.icon.width > 0 : Image {
+        source: root.icon;
+        colorize: root.icon-color;
+        width: root.font-size * 1.45;
+        height: root.font-size * 1.45;
+    }
+}
+
+// How long a second press is waited for, shown as a line that empties: where it is
+// gone, the button asks again from the start. (It used to turn back with no sign, and
+// on a Debian it was taken for a button that did nothing.)
+export global Waiting {
+    out property <duration> for-second-press: 5s;
+}
+
+// The line under something that waits for a second press: full when it starts to
+// wait, empty when it stops. Drawn only while `running`.
+export component EmptyingLine inherits Rectangle {
+    in property <bool> running;
+    in property <color> line: Theme.bad;
+    property <duration> began;
+    changed running => {
+        if (self.running) {
+            self.began = animation-tick();
+        }
+    }
+    init => { self.began = animation-tick(); }
+    height: 3px;
+    background: transparent;
+    if root.running : Rectangle {
+        x: 0;
+        width: root.width * max(0, 1 - (animation-tick() - root.began) / Waiting.for-second-press);
+        height: root.height;
+        border-radius: root.height / 2;
+        background: root.line;
+    }
+}
+
+// A button for what cannot be taken back: remove, uninstall, sign out, forget a key.
+// The first press asks ("Press again to remove"), the second does it. Left alone for a few
+// seconds (a line under its words empties meanwhile), or when what it is about changes,
+// it asks nothing again, so a press long after, or on another app's page, does not act.
+export component ConfirmButton inherits Button {
+    // What it says before and after the first press: "Remove", "Press again to remove".
+    in property <string> label;
+    in property <string> ask;
+    // What a screen reader says, before and after: "Remove Plex", "Confirm removing Plex".
+    in property <string> name: root.label;
+    in property <string> ask-name: root.ask;
+    // What it acts on (an app's id, a source's address): a change disarms it.
+    in property <string> about;
+    callback confirmed;
+    // It is asking, or no longer is: for a page that says more while it asks.
+    callback asking(bool);
+    // Asked, and about what: asking holds only while it is still about the same thing.
+    property <bool> asked: false;
+    property <string> asked-about;
+    property <bool> armed: root.asked && root.asked-about == root.about;
+    changed armed => { root.asking(root.armed); }
+    changed about => { root.asked = false; }
+    text: root.armed ? root.ask : root.label;
+    danger: true;
+    accessible-label: root.armed ? root.ask-name : root.name;
+    clicked => {
+        if (root.armed) {
+            root.asked = false;
+            root.confirmed();
+        } else {
+            root.asked = true;
+            root.asked-about = root.about;
+        }
+    }
+    Timer {
+        interval: Waiting.for-second-press;
+        running: root.armed;
+        triggered => { root.asked = false; }
+    }
+    // How long it still waits, under the words.
+    EmptyingLine {
+        running: root.armed;
+        x: root.border-radius;
+        y: root.height - self.height - 4px;
+        width: root.width - 2 * root.border-radius;
+    }
+}
+
+// An activity bar for work of unknown length.
+export component Busy inherits Rectangle {
+    height: 3px;
+    border-radius: 1.5px;
+    background: Theme.surface-2;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Working");
+    // With less motion asked for, the band stands still: the bar still says "busy".
+    property <float> t: Theme.reduce-motion ? 0.5 : mod(animation-tick() / 1.4s, 1.0);
+    Rectangle {
+        x: parent.width * (t * 1.4 - 0.4);
+        width: parent.width * 0.4;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+}
+
+// How far along a download or an update is. When the amount is not known (Flatpak
+// does not say), a band travels across instead of a bar filling.
+export component ProgressBar inherits Rectangle {
+    in property <float> value;
+    property <bool> unknown: root.value <= 0.01;
+    property <float> t: Theme.reduce-motion ? 0.3 : mod(animation-tick() / 1.3s, 1.0);
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.surface-2;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-value: round(root.value * 100) + "%";
+    fill := Rectangle {
+        x: root.unknown ? parent.width * (root.t * 1.4 - 0.4) : 0;
+        width: root.unknown ? parent.width * 0.4 : parent.width * clamp(root.value, 0.02, 1.0);
+        border-radius: 3px;
+        background: Theme.accent;
+        clip: true;
+        animate width { duration: Theme.smooth; easing: ease-out; }
+        // A soft highlight passing over the bar says "still working" between steps.
+        if !root.unknown && !Theme.reduce-motion : Rectangle {
+            x: fill.width * (root.t * 1.5 - 0.25);
+            width: 48px;
+            background: @linear-gradient(90deg, #ffffff00 0%, #ffffff55 50%, #ffffff00 100%);
+        }
+    }
+}
+
+// The moment something finishes: a tick that pops in. A failure gets a plain mark.
+export component DoneMark inherits Rectangle {
+    in property <bool> ok: true;
+    property <bool> ready: false;
+    width: 20px;
+    height: 20px;
+    border-radius: Theme.corner;
+    background: root.ok ? Theme.ok : Theme.bad;
+    transform-scale: root.ready ? 1 : 0.3;
+    opacity: root.ready ? 1 : 0;
+    accessible-role: none;
+    animate transform-scale { duration: Theme.slow; easing: ease-out-back; }
+    animate opacity { duration: Theme.quick; }
+    Timer {
+        interval: 20ms;
+        running: !root.ready;
+        triggered => { root.ready = true; }
+    }
+    Text { text: root.ok ? "✓" : "!"; color: Theme.bg; font-size: Theme.text-small; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// A page that eases in when it is shown: it fades up a few pixels, the way screens
+// arrive on a phone. Leaving is immediate, so nothing lingers.
+export component Appear inherits Rectangle {
+    in property <bool> shown;
+    visible: root.shown;
+    inner := Rectangle {
+        y: 12px;
+        width: parent.width;
+        height: parent.height;
+        opacity: 0;
+        @children
+    }
+    states [
+        on when root.shown: {
+            inner.opacity: 1;
+            inner.y: 0px;
+            in {
+                animate inner.opacity, inner.y { duration: Theme.smooth; easing: ease-out; }
+            }
+        }
+    ]
+}
+
+// The same for something that only exists while it is shown.
+export component FadeIn inherits Rectangle {
+    property <bool> ready: false;
+    opacity: root.ready ? 1 : 0;
+    animate opacity { duration: Theme.smooth; easing: ease-out; }
+    Timer {
+        interval: 16ms;
+        running: !root.ready;
+        triggered => { root.ready = true; }
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    width: 46px;
+    height: 26px;
+    border-radius: 13px;
+    background: checked ? Theme.accent : Theme.surface-2;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? Theme.focus : checked ? Theme.accent : Theme.edge;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-action-default => { root.toggled(!root.checked); }
+    animate background { duration: Theme.quick; }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            reject
+        }
+        TouchArea {
+            // On a phone, presses are taken over at least 44 px each way around what
+            // is drawn (see Theme.hit).
+            x: min(0px, (root.width - Theme.hit) / 2);
+            y: min(0px, (root.height - Theme.hit) / 2);
+            width: max(root.width, Theme.hit);
+            height: max(root.height, Theme.hit);
+            mouse-cursor: pointer;
+            clicked => {
+                Sounds.play(3);
+                root.toggled(!root.checked);
+            }
+        }
+    }
+    Rectangle {
+        x: checked ? parent.width - self.width - 3px : 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: Theme.corner;
+        background: checked ? Theme.on-accent : Theme.text-dim;
+        animate x { duration: Theme.quick; easing: ease-out; }
+    }
+}
+
+// A row of chips that may be wider than the screen: it slides sideways, and fades out
+// at an edge where more lies beyond, so it is seen to go on.
+export component ChipRow inherits Rectangle {
+    // What it lies on, for the fades at its edges to blend into.
+    in property <color> under: Theme.bg;
+    in property <length> inset-left;
+    in property <length> inset-right;
+    in property <length> inset-bottom;
+    row := Flickable {
+        content-width: max(self.width, chips.preferred-width);
+        chips := HorizontalLayout {
+            padding-left: root.inset-left;
+            padding-right: root.inset-right;
+            padding-bottom: root.inset-bottom;
+            spacing: 8px;
+            alignment: start;
+            @children
+        }
+    }
+    if row.content-x > row.width - row.content-width + 1px : Rectangle {
+        x: parent.width - self.width;
+        width: 40px;
+        height: parent.height - root.inset-bottom;
+        background: @linear-gradient(90deg, root.under.with-alpha(0) 0%, root.under 100%);
+    }
+    if row.content-x < -1px : Rectangle {
+        x: 0;
+        width: 40px;
+        height: parent.height - root.inset-bottom;
+        background: @linear-gradient(90deg, root.under 0%, root.under.with-alpha(0) 100%);
+    }
+}
+
+// A setting that is on or off: what it is, a line on what it does, and its switch.
+// Anything put inside goes under the words (a note on why it is as it is).
+export component ToggleRow inherits HorizontalLayout {
+    // Empty where the line below says it all ("Sounds: a quiet tick…").
+    in property <string> title;
+    // Under the title, smaller; or the whole of it, where there is no title.
+    in property <string> about;
+    in property <bool> checked;
+    // What a screen reader calls the switch, where the title alone would not say.
+    in property <string> label: root.title;
+    callback toggled(bool);
+    spacing: 12px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        if root.title != "" : Text { text: root.title; color: Theme.text; font-size: Theme.text-label; wrap: word-wrap; }
+        if root.about != "" : Text { text: root.about; color: Theme.text-dim; font-size: root.title == "" ? 13px : 12px; wrap: word-wrap; }
+        @children
+    }
+    VerticalLayout {
+        alignment: center;
+        Toggle { label: root.label; checked: root.checked; toggled(on) => { root.toggled(on); } }
+    }
+}
+
+// Something to know before going on (it needs another app first, it is not for this
+// device): one look for every such warning, so it reads as one wherever it is.
+export component Callout inherits Rectangle {
+    in property <string> text;
+    // Theme.warn for a caution, Theme.bad for what stops it working.
+    in property <color> tone: Theme.warn;
+    in property <length> font-size: Theme.text-body;
+    height: words.preferred-height + 20px;
+    border-radius: Theme.corner;
+    background: root.tone.with-alpha(0.1);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    words := Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        text: root.text;
+        color: root.tone;
+        font-size: root.font-size;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+}
+
+// Something that did not work, the same wherever it is said: one short line, the
+// button that would put it right, and "More info" for the reason, which opens in
+// place. (The long sentences that had to say all three were cut off beside a
+// button, or gone with a message after seven seconds.)
+export component ProblemLine inherits VerticalLayout {
+    in property <Problem> problem;
+    property <bool> more;
+    callback act();
+    spacing: 8px;
+    Text {
+        text: root.problem.summary;
+        color: Theme.bad;
+        font-size: Theme.text-body;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+    if root.problem.action-label != "" || root.problem.detail != "" : HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        if root.problem.action-label != "" : Button {
+            primary: true;
+            text: root.problem.action-label;
+            clicked => { root.act(); }
+        }
+        if root.problem.detail != "" : Button {
+            primary: false;
+            text: root.more ? @tr("Less info") : @tr("More info");
+            clicked => { root.more = !root.more; }
+        }
+    }
+    if root.more && root.problem.detail != "" : Text {
+        text: root.problem.detail;
+        color: Theme.text-dim;
+        font-size: Theme.text-small;
+        wrap: word-wrap;
+        accessible-role: AccessibleRole.text;
+    }
+}
+
+// A box to type into, the same everywhere: an outline that can be found, the
+// keyboard's ring while it has the focus, and a hint while it is empty.
+export component TextField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    // Shown while nothing is typed: an example, or what to type.
+    in property <string> placeholder;
+    // What a screen reader calls it.
+    in property <string> label;
+    // A password or a key: shown as dots.
+    in property <bool> secret;
+    // Several lines (a review), not one.
+    in property <bool> lines;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+    forward-focus: input;
+    min-height: root.lines ? max(110px, input.preferred-height + 20px) : 40px;
+    border-radius: Theme.corner-small;
+    background: Theme.bg;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.edge;
+    clip: true;
+    if input.text == "" : Text {
+        x: 12px;
+        y: root.lines ? 10px : 0px;
+        width: parent.width - 24px;
+        height: root.lines ? self.preferred-height : parent.height;
+        text: root.placeholder;
+        color: Theme.text-dim;
+        font-size: Theme.text-body;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: 12px;
+        y: root.lines ? 10px : 0px;
+        width: parent.width - 24px;
+        height: root.lines ? parent.height - 20px : parent.height;
+        color: Theme.text;
+        font-size: Theme.text-body;
+        single-line: !root.lines;
+        wrap: root.lines ? word-wrap : no-wrap;
+        vertical-alignment: root.lines ? top : center;
+        input-type: root.secret ? InputType.password : InputType.text;
+        accessible-label: root.label;
+        accepted => { root.accepted(self.text); }
+        edited => { root.edited(self.text); }
+    }
+}
+
+export component SearchField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder: @tr("Search apps");
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+    public function grab-focus() {
+        input.focus();
+        input.select-all();
+    }
+    height: 42px;
+    border-radius: self.height / 2;
+    background: Theme.surface;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.focus : Theme.edge;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("icons/search.svg");
+                colorize: Theme.text-dim;
+                width: 18px;
+                height: 18px;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            // As wide as it is given, however much is typed or pasted: a long link
+            // is cut at the edge and does not push the page wider than the window.
+            min-width: 0px;
+            preferred-width: 0px;
+            clip: true;
+            if input.text == "" : Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.text-dim;
+                font-size: Theme.text-field;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                color: Theme.text;
+                font-size: Theme.text-field;
+                single-line: true;
+                vertical-alignment: center;
+                accessible-label: @tr("Search");
+                accepted => { root.accepted(self.text); }
+                edited => { root.edited(self.text); }
+            }
+        }
+        if input.text != "" : Rectangle {
+            width: 28px;
+            accessible-role: button;
+            accessible-label: @tr("Clear search");
+            Press {
+                clicked => {
+                    input.text = "";
+                    root.edited("");
+                    input.focus();
+                }
+            }
+            Text { text: "×"; color: Theme.text-dim; font-size: Theme.text-body; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+}
+
+// A friendly "nothing here" block with an optional action.
+export component EmptyState inherits VerticalLayout {
+    in property <string> title;
+    in property <string> body;
+    in property <string> action;
+    in property <bool> error;
+    callback acted;
+    alignment: center;
+    spacing: 10px;
+    padding: 32px;
+    HorizontalLayout {
+        alignment: center;
+        Image {
+            source: @image-url("icons/empty.svg");
+            colorize: error ? Theme.bad : Theme.text-dim;
+            width: 40px;
+            height: 40px;
+        }
+    }
+    Text { text: title; color: Theme.text; font-size: Theme.text-heading; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+    Text { text: body; color: Theme.text-dim; font-size: Theme.text-label; horizontal-alignment: center; wrap: word-wrap; }
+    if action != "" : HorizontalLayout {
+        alignment: center;
+        padding-top: 6px;
+        Button { text: action; primary: false; clicked => { root.acted(); } }
+    }
+}
+
+// How one safety fact reads, as a mark that differs in shape as well as colour: a tick
+// for a protection, a dash for something worth knowing, a triangle for a risk.
+export component SafetyMark inherits Rectangle {
+    in property <int> mark;
+    in property <length> size: 22px;
+    property <color> tone: mark == 0 ? Theme.ok : mark == 2 ? Theme.warn : Theme.text-dim;
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: tone.with-alpha(0.14);
+    Image {
+        source: mark == 0 ? @image-url("icons/check.svg") : mark == 2 ? @image-url("icons/caution.svg") : @image-url("icons/dash.svg");
+        colorize: root.tone;
+        width: root.size * 0.62;
+        height: root.size * 0.62;
+    }
+}
+
+// The facts on a security card: each under a short caption saying what it is
+// about, with its mark, and a hairline between one and the next. What a sandboxed
+// app asks leave for sits under its own fact, set in and labelled.
+export component SafetyRows inherits VerticalLayout {
+    in property <[SafetyFact]> facts;
+    in property <length> font-size: Theme.text-label;
+    spacing: 0px;
+    for fact[i] in facts : VerticalLayout {
+        if i > 0 : Rectangle { height: 1px; background: Theme.stroke; }
+        HorizontalLayout {
+            padding-top: root.font-size * 0.75;
+            padding-bottom: root.font-size * 0.75;
+            spacing: root.font-size * 0.9;
+            accessible-role: text;
+            accessible-label: (fact.mark == 0 ? @tr("A protection") : fact.mark == 2 ? @tr("A risk") : @tr("Worth knowing")) + ": " + fact.text;
+            VerticalLayout {
+                alignment: start;
+                SafetyMark { mark: fact.mark; size: root.font-size * 1.9; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: root.font-size * 0.15;
+                if fact.about < 6 : Text {
+                    text: fact.about == 0 ? @tr("Review process") : fact.about == 1 ? @tr("How it is built") : fact.about == 2 ? @tr("Download check") : fact.about == 3 ? @tr("Access") : fact.about == 4 ? @tr("Updates") : @tr("Publisher");
+                    color: Theme.text-dim;
+                    font-size: max(Theme.text-tiny, root.font-size * 0.78);
+                    font-weight: 700;
+                    letter-spacing: root.font-size * 0.03;
+                    wrap: word-wrap;
+                }
+                Text { text: fact.text; color: Theme.text; font-size: root.font-size; wrap: word-wrap; }
+                if fact.permissions.length > 0 : Rectangle { height: root.font-size * 0.45; }
+                if fact.permissions.length > 0 : Rectangle {
+                    border-radius: root.font-size * 0.6;
+                    background: Theme.surface-2.with-alpha(0.6);
+                    VerticalLayout {
+                        padding: root.font-size * 0.8;
+                        spacing: root.font-size * 0.55;
+                        Text {
+                            text: @tr("Permissions it asks for");
+                            color: Theme.text-dim;
+                            font-size: max(Theme.text-tiny, root.font-size * 0.78);
+                            font-weight: 700;
+                            letter-spacing: root.font-size * 0.03;
+                        }
+                        for asked in fact.permissions : HorizontalLayout {
+                            spacing: root.font-size * 0.7;
+                            accessible-role: text;
+                            accessible-label: asked.about + ": " + asked.text;
+                            VerticalLayout {
+                                alignment: start;
+                                SafetyMark { mark: asked.mark; size: root.font-size * 1.35; }
+                            }
+                            Text {
+                                width: root.font-size * 5.2;
+                                text: asked.about;
+                                color: Theme.text;
+                                font-size: root.font-size * 0.92;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: asked.text;
+                                color: Theme.text;
+                                font-size: root.font-size * 0.92;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// How many protections, things worth knowing and risks a card holds: its summary
+// at a glance, and the key to its three marks.
+export component SafetyTally inherits HorizontalLayout {
+    in property <[int]> counts: [0, 0, 0];
+    in property <length> font-size: Theme.text-small;
+    alignment: end;
+    spacing: font-size * 0.6;
+    for kind in [0, 2, 1] : pill := Rectangle {
+        property <color> tone: kind == 0 ? Theme.ok : kind == 2 ? Theme.warn : Theme.text-dim;
+        property <int> count: root.counts[kind];
+        visible: self.count > 0;
+        width: self.count > 0 ? chip.preferred-width : 0px;
+        height: root.font-size * 2.1;
+        border-radius: self.height / 2;
+        background: self.tone.with-alpha(0.12);
+        accessible-role: text;
+        accessible-label: kind == 0 ? @tr("{n} protection" | "{n} protections" % self.count) : kind == 2 ? @tr("{n} risk" | "{n} risks" % self.count) : @tr("{n} thing worth knowing" | "{n} things worth knowing" % self.count);
+        chip := HorizontalLayout {
+            padding-left: root.font-size * 0.5;
+            padding-right: root.font-size * 0.8;
+            spacing: root.font-size * 0.4;
+            VerticalLayout {
+                alignment: center;
+                SafetyMark { mark: kind; size: root.font-size * 1.45; }
+            }
+            Text {
+                text: kind == 0 ? @tr("{n} protection" | "{n} protections" % pill.count) : kind == 2 ? @tr("{n} risk" | "{n} risks" % pill.count) : @tr("{n} to know" | "{n} to know" % pill.count);
+                color: pill.tone;
+                font-size: root.font-size;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// What an app is, in a line or two under its name: it wraps once, and where two
+// lines are not enough it is cut at a word and ends with a way to the whole of it.
+// (One line was all there was room for, and many apps were cut short mid-thought.)
+export component SummaryLines inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size;
+    in property <color> text-color;
+    in property <color> link-color;
+    // The remote is on "Read more" (a TV).
+    in property <bool> focused;
+    in property <color> ring-color;
+    callback more();
+    // More than two lines' worth: cut, with "Read more" at the end.
+    out property <bool> long: root.width > 0 && full.preferred-height > one.preferred-height * 2.4;
+    property <length> line: one.preferred-height;
+    property <length> gap: root.font-size * 0.7;
+    height: root.long ? root.line * 2 : max(root.line, full.preferred-height);
+    // Measures only: how tall one line is, and how tall all of it would be.
+    one := Text { visible: false; text: "Ag"; font-size: root.font-size; accessible-role: none; } // (not shown)
+    full := Text { visible: false; width: root.width; text: root.text; font-size: root.font-size; wrap: word-wrap; accessible-role: none; }
+    more-words := Text { visible: false; text: @tr("Read more") + "  ›"; font-size: root.font-size; accessible-role: none; }
+    property <length> link-w: more-words.preferred-width + root.gap;
+    if !root.long : Text {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: root.text-color;
+        font-size: root.font-size;
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+    if root.long : Text {
+        x: 0;
+        y: 0;
+        width: parent.width - root.link-w - root.gap;
+        height: parent.height;
+        text: root.text;
+        color: root.text-color;
+        font-size: root.font-size;
+        wrap: word-wrap;
+        overflow: elide;
+        vertical-alignment: top;
+    }
+    // "Read more" is there only when it is cut: a screen reader, too, meets it
+    // only then.
+    if root.long : Rectangle {
+        width: root.link-w;
+        height: root.line + 4px;
+        x: parent.width - self.width;
+        y: root.line - 2px;
+        border-radius: 4px;
+        border-width: root.focused ? 2px : 0;
+        border-color: root.ring-color;
+        accessible-role: button;
+        // (Its own words for a screen reader: the description under Overview
+        // has a "Read more" of its own.)
+        accessible-label: @tr("Read more of what it is");
+        accessible-action-default => { root.more(); }
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.more(); }
+        }
+        Text {
+            x: root.gap / 2;
+            height: parent.height;
+            text: more-words.text;
+            color: root.link-color;
+            font-size: root.font-size;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// A store said to stop asking for a while (GitHub's allowance for the hour used up):
+// what is short for it, until when, and, where signing in would help, the way to.
+// Drawn as Home's other banners are, in the colour of a warning.
+export component LimitBanner inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    in property <bool> signin;
+    callback sign-in;
+    in property <bool> compact;
+    property <length> pad: compact ? 14px : 20px;
+    border-radius: 18px;
+    background: Theme.surface.mix(Theme.warn, 0.9);
+    border-width: 1px;
+    border-color: Theme.warn.with-alpha(0.35);
+    accessible-role: text;
+    accessible-label: root.title;
+    accessible-description: root.note;
+    HorizontalLayout {
+        padding: root.pad;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: Theme.warn.with-alpha(0.16);
+                Text { text: "!"; color: Theme.warn; font-size: Theme.text-heading; font-weight: 800; accessible-role: none; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            Text { text: root.title; color: Theme.text; font-size: root.compact ? Theme.text-heading : 20px; font-weight: 800; wrap: word-wrap; }
+            Text { text: root.note; color: Theme.text-dim; font-size: Theme.text-body; wrap: word-wrap; }
+            // On a phone the button goes under the words, where there is room for it.
+            if root.signin && root.compact : HorizontalLayout {
+                alignment: start;
+                padding-top: 8px;
+                ChoiceChip {
+                    text: @tr("Sign in to GitHub");
+                    selected: false;
+                    clicked => { root.sign-in(); }
+                }
+            }
+        }
+        if root.signin && !root.compact : VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            ChoiceChip {
+                text: @tr("Sign in to GitHub");
+                selected: false;
+                clicked => { root.sign-in(); }
+            }
+        }
+    }
+}
+
+// A line of text that may be cut short. While it is focused (the remote on it, the
+// mouse over it), the part that does not fit comes into view: it waits a second,
+// moves along at a reading pace to the end, stays a moment, goes back, and again,
+// until the focus leaves, when it is at its start once more. Only text that is cut
+// moves. With "reduce motion" on it does not move: it shows its whole words on as
+// many lines as they take instead.
+export component Marquee {
+    in property <string> text;
+    in property <color> color: Theme.text;
+    in property <length> font-size: Theme.text-body;
+    in property <int> font-weight: 400;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    // Focused or pointed at: the cut part is shown.
+    in property <bool> active;
+    // What it is drawn on: while it moves, its words fade into this at the edge
+    // they are hidden behind, so that they read as moving, not cut through.
+    in property <color> ground: Theme.surface;
+    property <length> over: max(0px, probe.preferred-width - root.width);
+    property <bool> cut: root.over > 0.5px;
+    property <bool> moving: root.active && root.cut && !Theme.reduce-motion;
+    property <bool> whole: root.active && root.cut && Theme.reduce-motion;
+    // About forty letters a second: read, not chased.
+    property <float> travel: max(400, root.over / 1px * 18);
+    property <float> cycle: 1000 + root.travel + 1500 + root.travel + 1500;
+    property <float> since: 0;
+    changed moving => { root.since = animation-tick() / 1ms; }
+    property <float> t: root.moving ? Math.mod(animation-tick() / 1ms - root.since, root.cycle) : 0;
+    property <length> offset: root.t < 1000 ? 0px
+        : root.t < 1000 + root.travel ? root.over * (root.t - 1000) / root.travel
+        : root.t < 2500 + root.travel ? root.over
+        : root.t < 2500 + 2 * root.travel ? root.over * (1 - (root.t - 2500 - root.travel) / root.travel)
+        : 0px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    // Shown whole (where nothing may move), at most two lines: a long name wrapped
+    // to three pushed the card's last line out over its edge on a TV.
+    preferred-height: root.whole ? min(label.preferred-height, 2 * probe.preferred-height) : probe.preferred-height;
+    min-height: self.preferred-height;
+    probe := Text { visible: false; text: root.text; font-size: root.font-size; font-weight: root.font-weight; }
+    Rectangle {
+      clip: true;
+      width: root.width;
+      height: root.height;
+      label := Text {
+        x: root.moving ? -root.offset : 0px;
+        height: parent.height;
+        width: root.moving ? probe.preferred-width : root.width;
+        text: root.text;
+        color: root.color;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        horizontal-alignment: root.moving ? left : root.horizontal-alignment;
+        vertical-alignment: center;
+        wrap: root.whole ? word-wrap : no-wrap;
+        overflow: root.moving ? clip : elide;
+      }
+      // (At rest it ends with "…" and has no fade.)
+      if root.moving && root.offset > 1px : Rectangle {
+          x: 0;
+          width: min(root.font-size * 1.2, root.width / 4);
+          height: parent.height;
+          background: @linear-gradient(90deg, root.ground 0%, root.ground.transparentize(1) 100%);
+      }
+      if root.moving && root.offset < root.over - 1px : Rectangle {
+          x: parent.width - self.width;
+          width: min(root.font-size * 1.2, root.width / 4);
+          height: parent.height;
+          background: @linear-gradient(90deg, root.ground.transparentize(1) 0%, root.ground 100%);
+      }
+    }
+}
+
+// What is being installed, or what failed to install away from its page, in a corner
+// of every page, so that leaving an app's page mid-install does not lose it from view;
+// pressed, it opens that app's page. One component for the phone and the TV: `u` is
+// one unit of its sizes (a phone's pixel, a TV's unit).
+export component InstallCorner inherits Rectangle {
+    in property <length> u: 1px;
+    in property <bool> focused;
+    // What is being installed, how it is going in words and from 0 to 1, and whether
+    // it failed.
+    in property <string> name;
+    in property <string> status;
+    in property <float> progress;
+    in property <bool> failed;
+    callback clicked;
+    width: 232 * root.u;
+    height: col.preferred-height;
+    border-radius: 12 * root.u;
+    background: Theme.surface;
+    border-width: root.focused ? 2 * root.u : 1 * root.u;
+    border-color: root.focused ? Theme.focus : root.failed ? Theme.bad : Theme.stroke;
+    drop-shadow-blur: 12 * root.u;
+    drop-shadow-color: #00000040;
+    accessible-role: button;
+    accessible-label: root.name + " " + root.status;
+    accessible-action-default => { root.clicked(); }
+    TouchArea { clicked => { root.clicked(); } }
+    col := VerticalLayout {
+        padding: 10 * root.u;
+        padding-left: 12 * root.u;
+        padding-right: 12 * root.u;
+        spacing: 4 * root.u;
+        Text {
+            text: root.name;
+            color: root.failed ? Theme.bad : Theme.text;
+            font-size: 13 * root.u;
+            font-weight: 600;
+            wrap: word-wrap;
+            max-height: 2 * 13 * 1.4 * root.u;
+            overflow: elide;
+        }
+        Text { text: root.status; color: Theme.text-dim; font-size: 11 * root.u; overflow: elide; }
+        if !root.failed : ProgressBar { value: max(0, root.progress); height: 4 * root.u; }
+    }
+}
+

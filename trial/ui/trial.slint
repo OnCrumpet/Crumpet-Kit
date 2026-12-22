@@ -1,0 +1,36 @@
+import { Theme, Sounds, Button, ChoiceChip, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+
+export { Theme, Sounds }
+
+// One of each shared part, in a window of an app that knows nothing else of them.
+export component Trial inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 760px;
+    preferred-height: 720px;
+    background: Theme.bg;
+    in property <[SafetyFact]> facts;
+    out property <int> pressed;
+    out property <int> signed-in;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Button { text: "Install"; primary: true; clicked => { root.pressed += 1; } }
+            Button { text: "Not now"; }
+            Chip { text: "Sandboxed"; }
+            ChoiceChip { text: "Games"; selected: true; }
+        }
+        SearchField { }
+        ProgressBar { value: 0.4; height: 6px; }
+        LimitBanner { title: "GitHub asks for a pause"; note: "Until 14:05."; signin: true; sign-in => { root.signed-in += 1; } }
+        SafetyRows { facts: root.facts; }
+        HorizontalLayout {
+            alignment: start;
+            InstallCorner { name: "Plex HTPC"; status: "Downloading"; progress: 0.6; }
+        }
+        EmptyState { title: "Nothing here yet"; }
+    }
+}

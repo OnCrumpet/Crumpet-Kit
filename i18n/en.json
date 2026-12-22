@@ -1,0 +1,51 @@
+{
+ "interface": [
+  "A protection",
+  "A risk",
+  "Access",
+  "Clear search",
+  "Download check",
+  "How it is built",
+  "Less info",
+  "More info",
+  "Permissions it asks for",
+  "Publisher",
+  "Read more",
+  "Read more of what it is",
+  "Review process",
+  "Search",
+  "Search apps",
+  "Sign in to GitHub",
+  "Updates",
+  "Working",
+  "Worth knowing"
+ ],
+ "counted": [
+  [
+   "{n} protection",
+   "{n} protections"
+  ],
+  [
+   "{n} risk",
+   "{n} risks"
+  ],
+  [
+   "{n} thing worth knowing",
+   "{n} things worth knowing"
+  ],
+  [
+   "{n} to know",
+   "{n} to know"
+  ]
+ ],
+ "messages": [
+  "New line",
+  "Write it on your phone",
+  "delete",
+  "done",
+  "enter",
+  "search",
+  "shift",
+  "space"
+ ]
+}

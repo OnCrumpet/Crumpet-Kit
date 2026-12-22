@@ -1,0 +1,49 @@
+{
+ "Clear search": "Очистить поиск",
+ "Less info": "Свернуть",
+ "More info": "Подробнее",
+ "Read more": "Читать далее",
+ "Read more of what it is": "Подробнее о том, что это",
+ "Search": "Поиск",
+ "Search apps": "Поиск приложений",
+ "Updates": "Обновления",
+ "delete": "стереть",
+ "done": "готово",
+ "enter": "ввод",
+ "search": "поиск",
+ "shift": "shift",
+ "space": "пробел",
+ "A protection": "Защита",
+ "A risk": "Риск",
+ "Worth knowing": "Стоит знать",
+ "Access": "Доступ",
+ "Download check": "Проверка загрузки",
+ "How it is built": "Как оно собирается",
+ "Permissions it asks for": "Запрашиваемые разрешения",
+ "Publisher": "Издатель",
+ "Review process": "Процедура проверки",
+ "{n} protection": [
+  "{n} защита",
+  "{n} защиты",
+  "{n} защит"
+ ],
+ "{n} risk": [
+  "{n} риск",
+  "{n} риска",
+  "{n} рисков"
+ ],
+ "{n} thing worth knowing": [
+  "{n} сведение",
+  "{n} сведения",
+  "{n} сведений"
+ ],
+ "{n} to know": [
+  "{n} к сведению",
+  "{n} к сведению",
+  "{n} к сведению"
+ ],
+ "Working": "Выполняется",
+ "New line": "Новая строка",
+ "Write it on your phone": "Напишите на телефоне",
+ "Sign in to GitHub": "Войти в GitHub"
+}
