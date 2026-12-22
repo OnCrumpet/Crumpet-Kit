@@ -1,0 +1,45 @@
+{
+ "Clear search": "Borrar búsqueda",
+ "Less info": "Menos info",
+ "More info": "Más info",
+ "Read more": "Leer más",
+ "Read more of what it is": "Leer más sobre qué es",
+ "Search": "Buscar",
+ "Search apps": "Buscar apps",
+ "Updates": "Actualizaciones",
+ "delete": "borrar",
+ "done": "listo",
+ "enter": "intro",
+ "search": "buscar",
+ "shift": "mayús",
+ "space": "espacio",
+ "A protection": "Una protección",
+ "A risk": "Un riesgo",
+ "Worth knowing": "Conviene saberlo",
+ "Access": "Acceso",
+ "Download check": "Comprobación de la descarga",
+ "How it is built": "Cómo se compila",
+ "Permissions it asks for": "Permisos que pide",
+ "Publisher": "Editor",
+ "Review process": "Proceso de revisión",
+ "{n} protection": [
+  "{n} protección",
+  "{n} protecciones"
+ ],
+ "{n} risk": [
+  "{n} riesgo",
+  "{n} riesgos"
+ ],
+ "{n} thing worth knowing": [
+  "{n} cosa que conviene saber",
+  "{n} cosas que conviene saber"
+ ],
+ "{n} to know": [
+  "{n} a saber",
+  "{n} a saber"
+ ],
+ "Working": "Trabajando",
+ "New line": "Nueva línea",
+ "Write it on your phone": "Escríbelo en tu teléfono",
+ "Sign in to GitHub": "Iniciar sesión en GitHub"
+}

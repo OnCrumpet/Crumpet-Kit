@@ -1,0 +1,45 @@
+[workspace]
+members = ["trial"]
+
+[package]
+name = "crumpet-kit"
+version = "0.1.0"
+description = "What Crumpet Market and Crumpet Games have in common: buttons, lists, languages, sounds and controller support"
+edition = "2021"
+# The oldest Rust that builds it: what Slint, the interface toolkit, asks for.
+rust-version = "1.95"
+license = "GPL-3.0-only"
+repository = "https://github.com/OnCrumpet/Crumpet-Kit"
+# Used from this repository at a tag, as Crumpet Fetch is; not from crates.io.
+publish = false
+# Tells Cargo to hand the folder of `ui/` to the build of an app that uses it, where
+# Slint finds it as "@CrumpetKit" (see build.rs).
+links = "CrumpetKit"
+
+[dependencies]
+# The exact version, and the same in every app: what Slint calls module builds is
+# still an experiment of its own, promised to work between equal versions only.
+# Which renderer draws is the app's to say.
+slint = { version = "=1.19.0", default-features = false, features = ["std", "compat-1-2"] }
+# Translations are kept as JSON.
+serde_json = "1"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# Asking a window whether it is in front, before a controller moves about in it. (That
+# part of Slint does not build without a renderer; the plain one is the smallest.)
+slint = { version = "=1.19.0", default-features = false, features = ["backend-winit", "renderer-software", "unstable-winit-030"] }
+# The quiet sounds that go with moving about. Playback only: the sounds are made in
+# code, so no decoders are needed.
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
+# Reading a game controller, so that an app can be driven from one (src/gamepad.rs).
+gilrs = "0.11"
+
+[build-dependencies]
+slint-build = { version = "=1.19.0", features = ["experimental-module-builds"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[lints.clippy]
+# Left-overs from working on something.
+dbg_macro = "warn"

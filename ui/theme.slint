@@ -1,0 +1,142 @@
+// Colours shared by all three interfaces, in a light and a dark variant.
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // 0 follow the system, 1 light, 2 dark
+    in property <int> mode: 0;
+    // Each app has a flavour: the colour of what matters most on a page, and greys that
+    // lean its way. Blueberry is Crumpet Market's, honey is Crumpet Games'.
+    in property <bool> honey: false;
+    // Motion: short and purposeful, as on phones. With "reduce motion" on, things
+    // change at once instead of moving.
+    in property <bool> reduce-motion: false;
+    // The window is drawn without a graphics card: wide fades from one colour to
+    // another, the costliest thing to draw that way, are left flat.
+    in property <bool> plain: false;
+    // The system's own typeface of fixed-width letters, for what tools print (logs,
+    // commands): named, as Slint takes a typeface by its name, and "monospace" is
+    // none (it was drawn in the ordinary one). Set at start (`drawing::monospace`).
+    in property <string> mono: "monospace";
+    out property <duration> quick: reduce-motion ? 0ms : 110ms;
+    out property <duration> smooth: reduce-motion ? 0ms : 220ms;
+    // A page or a row moving under a remote: done before a held button's next step
+    // arrives (every 110 ms), or each step would start from the middle of the last.
+    out property <duration> glide: reduce-motion ? 0ms : 100ms;
+    out property <duration> slow: reduce-motion ? 0ms : 380ms;
+    out property <bool> dark: mode == 2 || (mode == 0 && Palette.color-scheme == ColorScheme.dark);
+    // Pressed with a finger (the phone layout): whatever can be pressed takes presses
+    // over at least 44 px, however small it is drawn, as phone makers ask.
+    in property <bool> touch: false;
+    out property <length> hit: touch ? 44px : 0px;
+
+    out property <color> bg: honey ? (dark ? #121016 : #f7f5fa) : dark ? #0e1014 : #f4f5f8;
+    out property <color> surface: honey ? (dark ? #1b1820 : #ffffff) : dark ? #161920 : #ffffff;
+    out property <color> surface-2: honey ? (dark ? #262230 : #ece8f0) : dark ? #1e222b : #e9ecf2;
+    // The sizes of text on the desktop and phone layouts, one scale for every page
+    // (the TV's grow with its screen instead): fine print, notes, ordinary text,
+    // names and labels, what is typed, and the headings within a page.
+    out property <length> text-tiny: 11px;
+    out property <length> text-small: 12px;
+    out property <length> text-body: 13px;
+    out property <length> text-label: 14px;
+    out property <length> text-field: 15px;
+    out property <length> text-heading: 17px;
+    // Corners: of fields and small boxes, of panels, of cards.
+    out property <length> corner-small: 8px;
+    out property <length> corner: 10px;
+    out property <length> corner-large: 12px;
+
+    // Lines that divide and frame: cards, rows, the page's parts.
+    out property <color> stroke: honey ? (dark ? #342f40 : #dcd6e2) : dark ? #282d38 : #d9dde6;
+    // The outline of something to type in, choose or switch: one that a person with
+    // weak sight can still find (3 to 1 against every background, as WCAG asks).
+    out property <color> edge: honey ? (dark ? #847b94 : #80788d) : dark ? #6e7689 : #7a8194;
+    out property <color> text: honey ? (dark ? #f4f1f7 : #1b1722) : dark ? #eceef3 : #151821;
+    out property <color> text-dim: honey ? (dark ? #b3abc0 : #554d62) : dark ? #98a1b3 : #4a5263;
+    // The flavour: its deeper step on light pages (the tile colour itself is too light
+    // for words there), its light step on dark ones.
+    out property <color> accent: honey ? (dark ? #ffd166 : #7a5200) : dark ? #86b1ff : #30539a;
+    out property <color> on-accent: honey ? (dark ? #1c1400 : #ffffff) : dark ? #0a1022 : #ffffff;
+    out property <color> ok: dark ? #62d6a0 : #0d5c34;
+    out property <color> warn: dark ? #f2bd6b : #734600;
+    out property <color> bad: dark ? #f38181 : #ad2222;
+    out property <color> focus: dark ? #ffffff : #151821;
+
+    // One colour for each source, so that a card says at a glance where an app comes
+    // from. In the order `source_hue` in src/cards.rs gives them, after an empty first
+    // place for a card that names no source. Deeper in the light theme: there they
+    // are drawn on white. Each source's colour, near its makers' own where they have one (as their brand
+    // pages give it), moved only as far as it must be to stand apart from every
+    // source that can be shown beside it on one device, and to be seen and read
+    // (tests/contrast.rs checks both). Where a maker has no colour of its own
+    // (Flathub, Google Play's four, Microsoft Store's) or none could be found
+    // (GOG's is measured from its icon), it is chosen to fit among the rest.
+    // none, GitHub, Flathub, Codeberg, AUR, pacman, apt, dnf, zypper, web apps,
+    // GitLab, Homebrew, winget, Snap Store, F-Droid, Steam, Mac App Store,
+    // Microsoft Store, GOG, Google Play, own sources, makers' websites, torrents,
+    // Android app repositories in F-Droid's format
+    out property <[color]> source-hues: dark
+        ? [#00000000, #50bf49, #49e2ff, #ae91db, #93c3fe, #1babfd, #fea2b8, #97c4fe, #a9ba7f, #f2ca43, #fabfa1, #dc9025, #7e95fe, #fa7463, #b2dd46, #53b3b4, #77abff, #92c6fa, #be76fe, #6da9fe, #b4b8be, #c04aa6, #c8787d, #3fd1b0]
+        : [#00000000, #0d740a, #0996ad, #6a4d91, #137ce4, #016397, #c64d71, #3d7bc9, #64733b, #a28305, #d45e00, #815419, #3f4cc3, #a9281e, #719300, #146b6b, #105fd3, #2f7ec4, #7b2eb3, #1763c6, #6e7278, #a83892, #7a333a, #2496a6];
+    // (Torrents' colour, the last, is an ordinary one like any source's: a dusty
+    // rose, as far as there is room from Steam's and Flathub's. A magenta of their
+    // own made them stand out from every other source; what a torrent is, is said
+    // inside its tab.) Makers' websites are a plum: their green of before was
+    // F-Droid's own, near enough to be taken for it on Android. Android app
+    // repositories in F-Droid's format are a teal, kin to F-Droid's green and as far
+    // from every source an Android device shows as there is room for.
+    // Where a torrent in a list came from, as a circle of its site's initials: one of
+    // these by its name, so that a site always wears the same. Muted and deep, white
+    // letters read on each in either theme, and none near a source's colour
+    // (tests/contrast.rs checks both).
+    out property <[color]> origin-hues: [#3a4258, #085023, #955681, #4d4122, #5f2c5b, #9c5a4f, #5c6c9e, #2e805a];
+    // What system a torrent is for, as the tint of its chip, its name always on it:
+    // none, Linux, Windows, macOS, Android, iOS.
+    out property <[color]> system-tints: [#00000000, #d99a2b, #3d8fd6, #8e8e9c, #4fae6a, #9b7fd6];
+    // The same, deep enough for white words over a banner darkened from them, in
+    // either theme: a banner whose app's icon has no colour of its own takes these.
+    out property <[color]> source-banners: [#00000000, #0d740a, #0996ad, #6a4d91, #137ce4, #016397, #c64d71, #3d7bc9, #64733b, #a28305, #d45e00, #815419, #3f4cc3, #a9281e, #719300, #146b6b, #105fd3, #2f7ec4, #7b2eb3, #1763c6, #6e7278, #a83892, #7a333a, #2496a6];
+
+    // Under a game's art on a desk's tile: a foot that is dark in either theme, as the
+    // art around it is, and the words on it (tests/contrast.rs checks them).
+    out property <color> art-foot: #07090d;
+    out property <color> art-words: #ffffff;
+    out property <color> art-dim: #ffffffc8;
+    out property <color> art-sale: #7be3b0;
+
+    // The TV's own colours: a TV is always dark, so these have one value each.
+    // Its backdrop, from the top of the screen down, and the fade under its top bar.
+    out property <color> tv-sky-top: #151a26;
+    out property <color> tv-sky-bottom: #0b0d12;
+    out property <color> tv-fade: #131721;
+    // What covers the page behind a picture's play mark, or behind a whole overlay.
+    out property <color> tv-scrim: #000000a8;
+    out property <color> tv-scrim-deep: #05070bf0;
+    // Text and marks laid on something light (a chosen button, a toast).
+    out property <color> tv-on-light: #0e1014;
+    // A favourite's star, and its button when the app is one.
+    out property <color> tv-gold: #f3c84b;
+    // What works on a TV with a reservation: neither good's green nor the main
+    // button's blue.
+    out property <color> tv-violet: #c9b0ff;
+    // How far along, laid over a button.
+    out property <color> tv-progress: #ffffff66;
+    // Words over a playing video.
+    out property <color> tv-over-video: #ffffffa0;
+    // Behind a code to scan: white, or a phone's camera may not read it.
+    out property <color> tv-qr-paper: #ffffff;
+    // A short message at the bottom of the screen.
+    out property <color> tv-toast: #eceef3;
+    out property <color> tv-toast-bad: #b3261e;
+    // The on-screen keyboard: its panel, and its keys (chosen, wide, the rest).
+    out property <color> tv-keys-panel: #141920fa;
+    out property <color> tv-keys-edge: #2b3441;
+    out property <color> tv-keys-shadow: #000000b0;
+    out property <color> tv-key-on: #f1f3f6;
+    out property <color> tv-key-wide: #1d242e;
+    out property <color> tv-key: #283140;
+    out property <color> tv-key-edge: #ffffff4d;
+    out property <color> tv-key-text-on: #0b0e13;
+    out property <color> tv-key-text-wide: #b7bfcb;
+    out property <color> tv-key-text: #f1f3f6;
+}
