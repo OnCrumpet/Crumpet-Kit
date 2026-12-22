@@ -42,6 +42,35 @@ export global Sounds {
     callback play(int);
 }
 
+// Where in the window the control is that the keyboard has just come to. A page that
+// scrolls watches `tick`, and brings it into view: Slint's own scrolling pages do not.
+export global Reach {
+    out property <int> tick;
+    out property <length> x;
+    out property <length> y;
+    out property <length> width;
+    out property <length> height;
+    // Where the page's field to type in is, which cannot say when it is come to.
+    in-out property <length> field-x;
+    in-out property <length> field-y;
+    in-out property <length> field-width;
+    in-out property <length> field-height;
+    public function to(x: length, y: length, width: length, height: length) {
+        self.x = x;
+        self.y = y;
+        self.width = width;
+        self.height = height;
+        self.tick += 1;
+    }
+    // How far a page is scrolled (`now`, below zero, as `content-y` is) once a thing is in
+    // view that lies between `from` and `until`, from the top of what is in view.
+    public pure function scrolled(now: length, view: length, from: length, until: length) -> length {
+        if (from < 16px) { return min(0px, now - from + 16px); }
+        if (until > view - 16px) { return now - (until - view + 16px); }
+        return now;
+    }
+}
+
 export component AppIcon inherits Rectangle {
     in property <string> initials;
     in property <color> tint;
@@ -121,6 +150,7 @@ export component ChoiceChip inherits Rectangle {
     // own name, in its own writing). Empty for the usual one.
     in property <string> font-family;
     callback clicked;
+    forward-focus: fs;
     height: 32px;
     border-radius: 16px;
     background: selected ? Theme.accent : ta.has-hover ? Theme.surface-2 : Theme.surface;
@@ -134,6 +164,7 @@ export component ChoiceChip inherits Rectangle {
     animate background { duration: Theme.quick; }
     fs := FocusScope {
         focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 root.clicked();
@@ -214,6 +245,7 @@ export component Press inherits Rectangle {
     fs := FocusScope {
         enabled: root.enabled;
         focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 root.clicked();
@@ -281,6 +313,7 @@ export component Button inherits Rectangle {
     fs := FocusScope {
         enabled: root.enabled;
         focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 root.clicked();
@@ -521,6 +554,7 @@ export component Toggle inherits Rectangle {
     animate background { duration: Theme.quick; }
     fs := FocusScope {
         focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 root.toggled(!root.checked);
@@ -569,6 +603,18 @@ export component ChipRow inherits Rectangle {
             spacing: 8px;
             alignment: start;
             @children
+        }
+    }
+    // The chip the keyboard is on slides into view.
+    property <int> reached: Reach.tick;
+    changed reached => {
+        if (Reach.y >= root.absolute-position.y - 1px && Reach.y < root.absolute-position.y + root.height) {
+            if (Reach.x < root.absolute-position.x + 40px) {
+                row.content-x = min(0px, row.content-x + root.absolute-position.x + 40px - Reach.x);
+            }
+            if (Reach.x + Reach.width > root.absolute-position.x + root.width - 40px) {
+                row.content-x = max(row.width - row.content-width, row.content-x - (Reach.x + Reach.width - root.absolute-position.x - root.width + 40px));
+            }
         }
     }
     if row.content-x > row.width - row.content-width + 1px : Rectangle {
@@ -687,6 +733,7 @@ export component TextField inherits Rectangle {
     // Several lines (a review), not one.
     in property <bool> lines;
     out property <bool> has-focus: input.has-focus;
+    changed has-focus => { if (root.has-focus) { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
     callback accepted(string);
     callback edited(string);
     forward-focus: input;
@@ -728,12 +775,26 @@ export component SearchField inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <string> placeholder: @tr("Search apps");
     out property <bool> has-focus: input.has-focus;
+    changed has-focus => { if (root.has-focus) { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
     callback accepted(string);
     callback edited(string);
+    // Down (true) or Up was pressed: one line of text has no use for them, and would keep
+    // whoever has only arrows in it for good.
+    callback leave(bool);
     public function grab-focus() {
         input.focus();
         input.select-all();
     }
+    property <Point> place: root.absolute-position;
+    function here() {
+        Reach.field-x = root.absolute-position.x;
+        Reach.field-y = root.absolute-position.y;
+        Reach.field-width = root.width;
+        Reach.field-height = root.height;
+    }
+    init => { root.here(); }
+    changed place => { root.here(); }
+    changed width => { root.here(); }
     height: 42px;
     border-radius: self.height / 2;
     background: Theme.surface;
@@ -778,6 +839,13 @@ export component SearchField inherits Rectangle {
                 accessible-label: @tr("Search");
                 accepted => { root.accepted(self.text); }
                 edited => { root.edited(self.text); }
+                key-pressed(event) => {
+                    if (event.text == Key.DownArrow || event.text == Key.UpArrow) {
+                        root.leave(event.text == Key.DownArrow);
+                        return accept;
+                    }
+                    reject
+                }
             }
         }
         if input.text != "" : Rectangle {

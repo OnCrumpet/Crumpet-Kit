@@ -11,6 +11,7 @@ pub mod ui {
     slint::include_modules!();
 }
 
+pub mod around;
 // Android turns a controller into key presses itself.
 #[cfg(not(target_os = "android"))]
 pub mod gamepad;
