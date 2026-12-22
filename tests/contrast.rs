@@ -5,13 +5,18 @@
 //! luminance, 4.5 to 1 for ordinary text). The colours are read from
 //! `ui/theme.slint` itself, so changing one there is what this checks.
 
-/// The light and the dark value of a colour of the theme, as `(r, g, b)`.
-fn colour(theme: &str, name: &str) -> [(u8, u8, u8); 2] {
+/// The flavours: each app's own colours.
+const FLAVOURS: [&str; 2] = ["blueberry", "honey"];
+
+/// The light and the dark value of a colour of the theme in one flavour, as `(r, g, b)`.
+/// A colour that is honey's own as well is written with honey's two before the others.
+fn colour(theme: &str, flavour: &str, name: &str) -> [(u8, u8, u8); 2] {
     let line = theme
         .lines()
         .find(|line| line.contains(&format!("<color> {name}:")))
         .unwrap_or_else(|| panic!("the theme has no colour called {name}"));
-    let mut found = line.split('#').skip(1).map(|rest| {
+    let others = if flavour != "honey" && line.contains("honey ?") { 2 } else { 0 };
+    let mut found = line.split('#').skip(1 + others).map(|rest| {
         let hex = &rest[..6];
         let part = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).unwrap();
         (part(0), part(2), part(4))
@@ -47,8 +52,10 @@ fn over(top: (u8, u8, u8), under: (u8, u8, u8), strength: f64) -> (u8, u8, u8) {
 #[test]
 fn every_text_colour_can_be_read_on_every_background_in_both_themes() {
     let theme = include_str!("../ui/theme.slint");
-    for (at, which) in ["light", "dark"].into_iter().enumerate() {
-        let of = |name: &str| colour(theme, name)[at];
+    let themes = FLAVOURS.iter().flat_map(|flavour| [(flavour, 0, "light"), (flavour, 1, "dark")]);
+    for (flavour, at, shade) in themes {
+        let which = format!("{flavour}, {shade}");
+        let of = |name: &str| colour(theme, flavour, name)[at];
         for text in ["text", "text-dim", "accent", "ok", "warn", "bad"] {
             for background in ["bg", "surface", "surface-2"] {
                 let ratio = contrast(of(text), of(background));
@@ -122,10 +129,15 @@ fn each_source_has_a_colour_that_can_be_seen_and_told_apart() {
     let both = &theme[start..start + theme[start..].find(';').unwrap()];
     let (dark_half, light_half) = both.split_once("\n        :").unwrap();
     let parse = |text: &str| source_colours(&format!("<[color]> x: {text};"), "x");
-    let themes = [
-        ("light", parse(light_half), colour(theme, "surface")[0], colour(theme, "bg")[0], colour(theme, "text")[0]),
-        ("dark", parse(dark_half), colour(theme, "surface")[1], colour(theme, "bg")[1], colour(theme, "text")[1]),
-    ];
+    let themes: Vec<_> = FLAVOURS
+        .iter()
+        .flat_map(|flavour| {
+            let of = |name: &str, at: usize| colour(theme, flavour, name)[at];
+            [("light", 0, light_half), ("dark", 1, dark_half)].map(|(shade, at, half)| {
+                (format!("{flavour}, {shade}"), parse(half), of("surface", at), of("bg", at), of("text", at))
+            })
+        })
+        .collect();
     const NAMES: [&str; 24] = [
         "none",
         "GitHub",

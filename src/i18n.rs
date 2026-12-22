@@ -159,6 +159,12 @@ fn made_of(code: &'static str, files: &[(&str, &str)]) -> Catalog {
     catalog
 }
 
+/// The shared words of a language as they are kept, for an app that checks whether a
+/// font has every letter it shows. "" for English and for a language there is none of.
+pub fn shared_words(code: &str) -> &'static str {
+    LANGUAGES.iter().find(|(known, _, _)| *known == code).map_or("", |(_, _, words)| words)
+}
+
 /// Change language. Unknown codes mean English.
 pub fn set_language(code: &str) {
     *current().write().unwrap() = load(code);

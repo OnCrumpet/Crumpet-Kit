@@ -4,6 +4,9 @@ import { Palette } from "std-widgets.slint";
 export global Theme {
     // 0 follow the system, 1 light, 2 dark
     in property <int> mode: 0;
+    // Each app has a flavour: the colour of what matters most on a page, and greys that
+    // lean its way. Blueberry is Crumpet Market's, honey is Crumpet Games'.
+    in property <bool> honey: false;
     // Motion: short and purposeful, as on phones. With "reduce motion" on, things
     // change at once instead of moving.
     in property <bool> reduce-motion: false;
@@ -26,9 +29,9 @@ export global Theme {
     in property <bool> touch: false;
     out property <length> hit: touch ? 44px : 0px;
 
-    out property <color> bg: dark ? #0e1014 : #f4f5f8;
-    out property <color> surface: dark ? #161920 : #ffffff;
-    out property <color> surface-2: dark ? #1e222b : #e9ecf2;
+    out property <color> bg: honey ? (dark ? #121016 : #f7f5fa) : dark ? #0e1014 : #f4f5f8;
+    out property <color> surface: honey ? (dark ? #1b1820 : #ffffff) : dark ? #161920 : #ffffff;
+    out property <color> surface-2: honey ? (dark ? #262230 : #ece8f0) : dark ? #1e222b : #e9ecf2;
     // The sizes of text on the desktop and phone layouts, one scale for every page
     // (the TV's grow with its screen instead): fine print, notes, ordinary text,
     // names and labels, what is typed, and the headings within a page.
@@ -44,16 +47,16 @@ export global Theme {
     out property <length> corner-large: 12px;
 
     // Lines that divide and frame: cards, rows, the page's parts.
-    out property <color> stroke: dark ? #282d38 : #d9dde6;
+    out property <color> stroke: honey ? (dark ? #342f40 : #dcd6e2) : dark ? #282d38 : #d9dde6;
     // The outline of something to type in, choose or switch: one that a person with
     // weak sight can still find (3 to 1 against every background, as WCAG asks).
-    out property <color> edge: dark ? #6e7689 : #7a8194;
-    out property <color> text: dark ? #eceef3 : #151821;
-    out property <color> text-dim: dark ? #98a1b3 : #4a5263;
-    // Blueberry, Crumpet Market's flavour: its deeper step on light pages (the tile
-    // colour itself is too light for words there), its light step on dark ones.
-    out property <color> accent: dark ? #86b1ff : #30539a;
-    out property <color> on-accent: dark ? #0a1022 : #ffffff;
+    out property <color> edge: honey ? (dark ? #847b94 : #80788d) : dark ? #6e7689 : #7a8194;
+    out property <color> text: honey ? (dark ? #f4f1f7 : #1b1722) : dark ? #eceef3 : #151821;
+    out property <color> text-dim: honey ? (dark ? #b3abc0 : #554d62) : dark ? #98a1b3 : #4a5263;
+    // The flavour: its deeper step on light pages (the tile colour itself is too light
+    // for words there), its light step on dark ones.
+    out property <color> accent: honey ? (dark ? #ffd166 : #7a5200) : dark ? #86b1ff : #30539a;
+    out property <color> on-accent: honey ? (dark ? #1c1400 : #ffffff) : dark ? #0a1022 : #ffffff;
     out property <color> ok: dark ? #62d6a0 : #0d5c34;
     out property <color> warn: dark ? #f2bd6b : #734600;
     out property <color> bad: dark ? #f38181 : #ad2222;
