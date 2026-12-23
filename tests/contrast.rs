@@ -6,16 +6,16 @@
 //! `ui/theme.slint` itself, so changing one there is what this checks.
 
 /// The flavours: each app's own colours.
-const FLAVOURS: [&str; 2] = ["blueberry", "honey"];
+const FLAVOURS: [&str; 2] = ["blueberry", "jam"];
 
 /// The light and the dark value of a colour of the theme in one flavour, as `(r, g, b)`.
-/// A colour that is honey's own as well is written with honey's two before the others.
+/// A colour that is jam's own as well is written with jam's two before the others.
 fn colour(theme: &str, flavour: &str, name: &str) -> [(u8, u8, u8); 2] {
     let line = theme
         .lines()
         .find(|line| line.contains(&format!("<color> {name}:")))
         .unwrap_or_else(|| panic!("the theme has no colour called {name}"));
-    let others = if flavour != "honey" && line.contains("honey ?") { 2 } else { 0 };
+    let others = if flavour != "jam" && line.contains("jam ?") { 2 } else { 0 };
     let mut found = line.split('#').skip(1 + others).map(|rest| {
         let hex = &rest[..6];
         let part = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).unwrap();

@@ -86,42 +86,49 @@ pub struct Told {
 const MANY: usize = 400;
 
 /// Go to the nearest control that way. `fresh`: the keyboard is on nothing yet, and goes to
-/// the first there is.
-pub fn step<W: ComponentHandle + 'static>(ui: &W, way: Way, fresh: bool, told: fn(&W) -> Told) {
+/// the first there is. `done` is called once it is there: until then the page must not
+/// scroll to what the keyboard comes to, or the places found are no longer true.
+pub fn step<W: ComponentHandle + 'static>(ui: &W, way: Way, fresh: bool, told: fn(&W) -> Told, done: fn(&W)) {
     let weak = ui.as_weak();
     // After the key at hand is done with: not from inside its own handling.
     slint::Timer::single_shot(Duration::ZERO, move || {
-        let Some(ui) = weak.upgrade() else { return };
-        let on = || {
-            let before = told(&ui).tick;
-            tab(&ui);
-            let now = told(&ui);
-            if now.tick == before {
-                now.field
-            } else {
-                now.place
-            }
-        };
-        let first = on();
-        if fresh {
+        if let Some(ui) = weak.upgrade() {
+            go(&ui, way, fresh, told);
+            done(&ui);
+        }
+    });
+}
+
+fn go<W: ComponentHandle>(ui: &W, way: Way, fresh: bool, told: fn(&W) -> Told) {
+    let on = || {
+        let before = told(ui).tick;
+        tab(ui);
+        let now = told(ui);
+        if now.tick == before {
+            now.field
+        } else {
+            now.place
+        }
+    };
+    let first = on();
+    if fresh {
+        return;
+    }
+    let mut places = vec![first];
+    loop {
+        let place = on();
+        if place == first {
+            break;
+        }
+        places.push(place);
+        if places.len() > MANY {
             return;
         }
-        let mut places = vec![first];
-        loop {
-            let place = on();
-            if place == first {
-                break;
-            }
-            places.push(place);
-            if places.len() > MANY {
-                return;
-            }
-        }
-        // Once round and one on: the last is where the keyboard was, and it is on the first.
-        let was = places.len() - 1;
-        let to = nearest(places[was], &places[..was], way).unwrap_or(was);
-        (0..to).for_each(|_| tab(&ui));
-    });
+    }
+    // Once round and one on: the last is where the keyboard was, and it is on the first.
+    let was = places.len() - 1;
+    let to = nearest(places[was], &places[..was], way).unwrap_or(was);
+    (0..to).for_each(|_| tab(ui));
 }
 
 fn tab<W: ComponentHandle>(ui: &W) {
