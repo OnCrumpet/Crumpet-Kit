@@ -3,7 +3,7 @@ members = ["trial"]
 
 [package]
 name = "crumpet-kit"
-version = "0.1.0"
+version = "0.2.0"
 description = "What Crumpet Market and Crumpet Games have in common: buttons, lists, languages, sounds and controller support"
 edition = "2021"
 # The oldest Rust that builds it: what Slint, the interface toolkit, asks for.

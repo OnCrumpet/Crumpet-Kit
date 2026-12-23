@@ -43,7 +43,7 @@ export global Sounds {
 }
 
 // Where in the window the control is that the keyboard has just come to. A page that
-// scrolls watches `tick`, and brings it into view: Slint's own scrolling pages do not.
+// scrolls watches `tick`, and brings it into view with some room around it.
 export global Reach {
     out property <int> tick;
     out property <length> x;

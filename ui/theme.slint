@@ -5,8 +5,10 @@ export global Theme {
     // 0 follow the system, 1 light, 2 dark
     in property <int> mode: 0;
     // Each app has a flavour: the colour of what matters most on a page, and greys that
-    // lean its way. Blueberry is Crumpet Market's, honey is Crumpet Games'.
-    in property <bool> honey: false;
+    // lean its way, both from the brand guidelines. Blueberry is Crumpet Market's, jam
+    // is Crumpet Games'. (Jam is a red, as `bad` is: what cannot be undone is told by its
+    // outline and its words, never by being red alone.)
+    in property <bool> jam: false;
     // Motion: short and purposeful, as on phones. With "reduce motion" on, things
     // change at once instead of moving.
     in property <bool> reduce-motion: false;
@@ -29,9 +31,9 @@ export global Theme {
     in property <bool> touch: false;
     out property <length> hit: touch ? 44px : 0px;
 
-    out property <color> bg: honey ? (dark ? #121016 : #f7f5fa) : dark ? #0e1014 : #f4f5f8;
-    out property <color> surface: honey ? (dark ? #1b1820 : #ffffff) : dark ? #161920 : #ffffff;
-    out property <color> surface-2: honey ? (dark ? #262230 : #ece8f0) : dark ? #1e222b : #e9ecf2;
+    out property <color> bg: jam ? (dark ? #141012 : #faf6f6) : dark ? #0e1014 : #f4f5f8;
+    out property <color> surface: jam ? (dark ? #1e181a : #ffffff) : dark ? #161920 : #ffffff;
+    out property <color> surface-2: jam ? (dark ? #2a2225 : #f1e8e9) : dark ? #1e222b : #e9ecf2;
     // The sizes of text on the desktop and phone layouts, one scale for every page
     // (the TV's grow with its screen instead): fine print, notes, ordinary text,
     // names and labels, what is typed, and the headings within a page.
@@ -47,16 +49,16 @@ export global Theme {
     out property <length> corner-large: 12px;
 
     // Lines that divide and frame: cards, rows, the page's parts.
-    out property <color> stroke: honey ? (dark ? #342f40 : #dcd6e2) : dark ? #282d38 : #d9dde6;
+    out property <color> stroke: jam ? (dark ? #3a2f33 : #e3d7d9) : dark ? #282d38 : #d9dde6;
     // The outline of something to type in, choose or switch: one that a person with
     // weak sight can still find (3 to 1 against every background, as WCAG asks).
-    out property <color> edge: honey ? (dark ? #847b94 : #80788d) : dark ? #6e7689 : #7a8194;
-    out property <color> text: honey ? (dark ? #f4f1f7 : #1b1722) : dark ? #eceef3 : #151821;
-    out property <color> text-dim: honey ? (dark ? #b3abc0 : #554d62) : dark ? #98a1b3 : #4a5263;
+    out property <color> edge: jam ? (dark ? #8b7b80 : #86767a) : dark ? #6e7689 : #7a8194;
+    out property <color> text: jam ? (dark ? #f6f1f2 : #211619) : dark ? #eceef3 : #151821;
+    out property <color> text-dim: jam ? (dark ? #b9abaf : #5e4c51) : dark ? #98a1b3 : #4a5263;
     // The flavour: its deeper step on light pages (the tile colour itself is too light
     // for words there), its light step on dark ones.
-    out property <color> accent: honey ? (dark ? #ffd166 : #7a5200) : dark ? #86b1ff : #30539a;
-    out property <color> on-accent: honey ? (dark ? #1c1400 : #ffffff) : dark ? #0a1022 : #ffffff;
+    out property <color> accent: jam ? (dark ? #f98f84 : #a81f33) : dark ? #86b1ff : #30539a;
+    out property <color> on-accent: jam ? (dark ? #2a0509 : #ffffff) : dark ? #0a1022 : #ffffff;
     out property <color> ok: dark ? #62d6a0 : #0d5c34;
     out property <color> warn: dark ? #f2bd6b : #734600;
     out property <color> bad: dark ? #f38181 : #ad2222;
