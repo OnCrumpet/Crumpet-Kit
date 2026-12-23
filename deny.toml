@@ -1,0 +1,50 @@
+# What `cargo deny check` holds the dependencies to. CI runs it on every push.
+# https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# The systems Crumpet Market, which uses this, is built for; dependencies of other
+# systems are not looked at.
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-pc-windows-msvc",
+  "aarch64-apple-darwin",
+  "aarch64-linux-android",
+]
+
+[advisories]
+# A known security problem in any dependency fails the check. An unmaintained crate
+# fails it only when Crumpet Kit depends on it directly.
+unmaintained = "workspace"
+
+[licenses]
+# Licences that may be combined with Crumpet Kit's own (GPL-3.0-only). A dependency under
+# anything else fails the check until someone has read its licence and added it.
+allow = [
+  "GPL-3.0-only",
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "0BSD",
+  "ISC",
+  "Zlib",
+  "BSL-1.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "CC0-1.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+# Several versions of one crate make the program bigger, not wrong.
+multiple-versions = "allow"
+wildcards = "deny"
+# The trial app depends on the kit by path.
+allow-wildcard-paths = true
+
+[sources]
+# Everything comes from crates.io.
+unknown-registry = "deny"
+unknown-git = "deny"
