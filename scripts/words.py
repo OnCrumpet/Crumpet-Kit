@@ -82,14 +82,18 @@ def gap(text):
     return text.replace("\x00", "{").replace("\x01", "}")
 
 
+def without_tests(source):
+    """A Rust file's text up to its tests, however these are marked (`#[cfg(all(test, unix))]`)."""
+    tests = re.search(r"#\[cfg\((?:test\)|all\(test\b)", source)
+    return source[:tests.start()] if tests else source
+
+
 def rust_strings(paths, one_word=lambda path: False):
     """Text these Rust files put on screen: literals of two words or more outside tests.
     `one_word` says of a file whether a word by itself counts there too."""
     found = []
     for path in paths:
-        source = open(path, encoding="utf-8").read()
-        tests = source.find("#[cfg(test)]")
-        source = source[:tests] if tests > 0 else source
+        source = without_tests(open(path, encoding="utf-8").read())
         # A literal may run over several lines with a trailing backslash.
         source = re.sub(r"\\\n\s*", "", source)
         own = one_word(path)
@@ -117,9 +121,7 @@ def rust_counted(paths):
     """(singular, plural) for every count these Rust files name both forms of."""
     found = []
     for path in paths:
-        source = open(path, encoding="utf-8").read()
-        tests = source.find("#[cfg(test)]")
-        source = source[:tests] if tests > 0 else source
+        source = without_tests(open(path, encoding="utf-8").read())
         found += [(unescape(one), unescape(many)) for one, many in COUNTED_CALL.findall(source)]
     return found
 
