@@ -82,14 +82,63 @@ def gap(text):
     return text.replace("\x00", "{").replace("\x01", "}")
 
 
+# Two words of text, or a word beside something filled in ("{} ratings", "Couldn't
+# check: {}"). A single letter between or after a word is no end to it: "Choose a PIN",
+# "GOG's website", "refills in 1 minute".
+WORDS = re.compile(
+    r"[A-Za-z]{2,}(?:['’]s)?(?: a| \d+)?[ ’'][A-Za-z]{2,}|\{[^{}]*\} ?[A-Za-z]{3,}|[A-Za-z]{3,}(?: ?[“(]?|[:…] +)\{[^{}]*\}"
+)
+# Marks that are for a machine and not for a person: commands, addresses, markup.
+MARKS = re.compile(r"[=$<>|\\]|--|\./| -[A-Za-z]|&&")
+
+
+def for_people(text):
+    """Is this literal something a person is told, and not a command, a file's contents
+    or the like? A text that only might be is taken for one: that shows at once as a text
+    with no translation, to be translated or marked "(not shown)" where it is written. The
+    other way round it would stand in English in every language with nothing saying so,
+    as every text with a semicolon did, and every reason that began with two small words
+    ("it gave no reason")."""
+    if "\n" in text or not WORDS.search(text):
+        return False
+    # A semicolon belongs to a sentence where a word comes after it, and to code elsewhere.
+    return not (MARKS.search(text) or re.search(r";(?! [A-Za-z{])", text))
+
+
 def rust_strings(paths, one_word=lambda path: False):
     """Text these Rust files put on screen: literals of two words or more outside tests.
     `one_word` says of a file whether a word by itself counts there too."""
+    return [gap(text) for text in rust_literals(paths, one_word)]
+
+
+def rust_filled(paths, fills):
+    """Which of those texts have a gap that takes a word of the app's own, and which
+    words: `fills` says it by the gap's name in the code. With {"age": ["today"]},
+    "new version {age}" is known to be filled with "today", which is translated there; a
+    single word in any other gap is a name, and stays as it is."""
+    filled = {}
+    for text in rust_literals(paths):
+        names = re.findall(r"\{([^{}]*)\}", text.replace("{{", "").replace("}}", ""))
+        words = sorted({word for name in names for word in fills.get(name.split(":")[0], [])})
+        if words:
+            filled[gap(text)] = words
+    return filled
+
+
+def without_tests(source):
+    """A Rust file up to its tests, those for one system only among them
+    (`#[cfg(all(test, unix))]`): they stand at the end of it, at the start of a line. (One
+    thing further in that only tests use does not end the file.)"""
+    tests = re.search(r"^#\[cfg\((?:test|all\(test\b[^\]]*)\)\]", source, re.MULTILINE)
+    return source[:tests.start()] if tests and tests.start() > 0 else source
+
+
+def rust_literals(paths, one_word=lambda path: False):
+    """The same, with each gap still under its name in the code."""
     found = []
     for path in paths:
-        source = open(path, encoding="utf-8").read()
-        tests = source.find("#[cfg(test)]")
-        source = source[:tests] if tests > 0 else source
+        with open(path, encoding="utf-8") as file:
+            source = without_tests(file.read())
         # A literal may run over several lines with a trailing backslash.
         source = re.sub(r"\\\n\s*", "", source)
         own = one_word(path)
@@ -102,14 +151,10 @@ def rust_strings(paths, one_word=lambda path: False):
                 continue
             for literal in LITERAL.finditer(line):
                 text = unescape(literal.group(1))
-                # Two words, or a word beside something filled in ("{} ratings").
-                words = re.search(r"[A-Za-z]{2,}[ ’'][A-Za-z]{2,}|\{[^{}]*\} ?[A-Za-z]{3,}|[A-Za-z]{3,} ?\{[^{}]*\}", text)
                 alone = own and re.fullmatch(r"[A-Z][a-z]{2,}(…|\.)?", text)
-                # Commands, file contents and the like are not for people to read.
-                code = "\n" in text or re.search(r"[;=$<>|\\]|--|\./|^[a-z-]+ [a-z-]+ ", text)
-                if not (words or alone) or code or text.startswith(("http", "/", "bilby ", "crumpet-market: ", "crumpet-games: ")):
+                if not (alone or for_people(text)) or text.startswith(("http", "/", "bilby ", "crumpet-market: ", "crumpet-games: ")):
                     continue
-                found.append(gap(text))
+                found.append(text)
     return found
 
 
@@ -117,9 +162,8 @@ def rust_counted(paths):
     """(singular, plural) for every count these Rust files name both forms of."""
     found = []
     for path in paths:
-        source = open(path, encoding="utf-8").read()
-        tests = source.find("#[cfg(test)]")
-        source = source[:tests] if tests > 0 else source
+        with open(path, encoding="utf-8") as file:
+            source = without_tests(file.read())
         found += [(unescape(one), unescape(many)) for one, many in COUNTED_CALL.findall(source)]
     return found
 
@@ -152,13 +196,14 @@ def po_for(code, translations, interface):
     return "\n".join(out)
 
 
-def gather(root, i18n, slint, messages, counted, package=None, uses=None):
+def gather(root, i18n, slint, messages, counted, package=None, uses=None, filled=None):
     """Write `en.json` and the .po files in `i18n`, or with --check say what would change
     and what is missing, left over or broken.
 
     slint, messages, counted: the app's own .slint files, its messages, and its counts.
     package: the app's name, for its .po files; None where none are wanted.
     uses: `shared()`, for an app: what is translated there already.
+    filled: which messages take a word of the app's own (see `rust_filled`).
     """
     check = "--check" in sys.argv
     own = sorted(set(slint_strings(slint)), key=lambda entry: (entry[1], entry[0]))
@@ -170,6 +215,11 @@ def gather(root, i18n, slint, messages, counted, package=None, uses=None):
     forms = {gap(form) for pair in plurals for form in pair}
     said = sorted(m for m in set(messages) if m not in forms and m not in counts)
     english = {"interface": ui, "counted": [list(pair) for pair in plurals], "messages": said}
+    if filled:
+        english["filled"] = {text: filled[text] for text in said if text in filled}
+        unknown = sorted({word for words in english["filled"].values() for word in words} - set(said))
+        if unknown:
+            raise SystemExit("filled into messages and not a message itself: " + ", ".join(unknown))
     wanted = {os.path.join(i18n, "en.json"): json.dumps(english, ensure_ascii=False, indent=1) + "\n"}
     every = set(ui) | set(said) | counts
     problems = []
