@@ -7,6 +7,11 @@
 //! copied from anywhere. They are quiet by construction (the loudest is a twentieth
 //! of full volume) and one switch in Settings turns them off.
 
+#[cfg(not(target_os = "android"))]
+use std::sync::mpsc::Receiver;
+#[cfg(not(target_os = "android"))]
+use std::time::{Duration, Instant};
+
 /// What happened, for the ear.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sound {
@@ -64,6 +69,54 @@ pub fn samples(sound: Sound) -> Vec<f32> {
         .collect()
 }
 
+/// How long the sound device is kept after the last sound. Held open, it is filled with
+/// silence many times a second for as long as the app runs; but some speakers take a
+/// moment to wake, so it is not let go of between one press and the next.
+#[cfg(not(target_os = "android"))]
+const KEPT_OPEN: Duration = Duration::from_secs(20);
+/// How long after a device could not be had it is tried again: not for every press on a
+/// computer that has none.
+#[cfg(not(target_os = "android"))]
+const TRIED_AGAIN: Duration = Duration::from_secs(30);
+
+/// The silence before the first sound on a device just opened, which may lose its first
+/// hundredth of a second: through PulseAudio on Linux, two in five were cut short
+/// without it and none of forty with it.
+#[cfg(not(target_os = "android"))]
+const WAKING: Duration = Duration::from_millis(20);
+
+/// Play what is heard, for as long as there is anyone to say it. `open` gives the device
+/// where there is one, which is let go of after a quiet while; `play` is told how much
+/// silence comes first.
+#[cfg(not(target_os = "android"))]
+fn play_all<Device>(
+    heard: &Receiver<Sound>,
+    open: impl Fn() -> Option<Device>,
+    play: impl Fn(&Device, Sound, Duration),
+    kept_open: Duration,
+    tried_again: Duration,
+) {
+    let mut failed: Option<Instant> = None;
+    // Opened on the first sound, not before: most sessions on a server or in a test
+    // never make one.
+    while let Ok(first) = heard.recv() {
+        if failed.is_some_and(|at| at.elapsed() < tried_again) {
+            continue;
+        }
+        let Some(device) = open() else {
+            failed = Some(Instant::now());
+            continue;
+        };
+        failed = None;
+        // (Of several presses while it opened, the newest: together they would be one
+        // loud click.)
+        play(&device, heard.try_iter().last().unwrap_or(first), WAKING);
+        while let Ok(sound) = heard.recv_timeout(kept_open) {
+            play(&device, sound, Duration::ZERO);
+        }
+    }
+}
+
 /// Plays the sounds on the device's speakers, from a thread of its own so that a
 /// press never waits on the sound system. With no sound device, or one that will not
 /// open, it does nothing at all.
@@ -77,16 +130,13 @@ impl Player {
     pub fn start() -> Player {
         let (send, heard) = std::sync::mpsc::channel::<Sound>();
         let _ = std::thread::Builder::new().name("sounds".into()).spawn(move || {
-            // Opened on the first sound, not before: most sessions on a server or in
-            // a test never make one.
-            let Ok(first) = heard.recv() else { return };
-            let Some(stream) = device() else { return };
             let (Some(one), Some(rate)) = (std::num::NonZero::new(1u16), std::num::NonZero::new(RATE)) else { return };
-            let play = |sound: Sound| stream.mixer().add(rodio::buffer::SamplesBuffer::new(one, rate, samples(sound)));
-            play(first);
-            while let Ok(sound) = heard.recv() {
-                play(sound);
-            }
+            let play = |stream: &rodio::MixerDeviceSink, sound: Sound, silence: Duration| {
+                let mut wave = vec![0.0; (RATE as f32 * silence.as_secs_f32()) as usize];
+                wave.extend(samples(sound));
+                stream.mixer().add(rodio::buffer::SamplesBuffer::new(one, rate, wave));
+            };
+            play_all(&heard, device, play, KEPT_OPEN, TRIED_AGAIN);
         });
         Player { send }
     }
@@ -141,6 +191,8 @@ pub fn device() -> Option<rodio::MixerDeviceSink> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::sync::Mutex;
 
     #[test]
     fn the_sounds_are_short_quiet_and_start_and_end_in_silence() {
@@ -163,6 +215,112 @@ mod tests {
         assert!(samples(Sound::Toggle).len() < samples(Sound::Select).len());
         assert_eq!(Sound::from_number(2), Some(Sound::Back));
         assert_eq!(Sound::from_number(9), None);
+    }
+
+    /// What was done with a made-up device, in order, while `press` ran.
+    fn done(
+        there: impl Fn() -> bool + Sync,
+        kept: Duration,
+        again: Duration,
+        press: impl FnOnce(&dyn Fn(Sound)),
+    ) -> Vec<String> {
+        struct Device<'a>(&'a Mutex<Vec<String>>);
+        impl Drop for Device<'_> {
+            fn drop(&mut self) {
+                self.0.lock().unwrap().push("closed".into());
+            }
+        }
+        let done = Mutex::new(Vec::new());
+        let say = |what: &str| done.lock().unwrap().push(what.to_string());
+        let (send, heard) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let open = || {
+                say(if there() { "opened" } else { "none" });
+                there().then(|| Device(&done))
+            };
+            let play = |_: &Device, sound: Sound, silence: Duration| {
+                say(&format!("{}{sound:?}", if silence.is_zero() { "" } else { "silence, " }))
+            };
+            scope.spawn(move || play_all(&heard, open, play, kept, again));
+            press(&|sound| send.send(sound).unwrap());
+            drop(send);
+        });
+        done.into_inner().unwrap()
+    }
+
+    const LONG: Duration = Duration::from_secs(60);
+    /// Enough for the other thread to have done what it does at once.
+    fn a_moment() {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+
+    #[test]
+    fn the_device_is_closed_after_a_quiet_while_and_opened_for_the_next_sound() {
+        let steps = done(
+            || true,
+            Duration::from_millis(20),
+            LONG,
+            |press| {
+                press(Sound::Move);
+                a_moment();
+                press(Sound::Back);
+                a_moment();
+            },
+        );
+        assert_eq!(steps, ["opened", "silence, Move", "closed", "opened", "silence, Back", "closed"]);
+        // One sound soon after another goes through the same device.
+        let steps = done(
+            || true,
+            LONG,
+            LONG,
+            |press| {
+                press(Sound::Move);
+                a_moment();
+                press(Sound::Back);
+                a_moment();
+            },
+        );
+        assert_eq!(steps, ["opened", "silence, Move", "Back", "closed"]);
+        assert_eq!(done(|| true, LONG, LONG, |_| {}), Vec::<String>::new(), "never opened for nothing");
+    }
+
+    #[test]
+    fn a_device_that_was_missing_is_tried_again_but_not_for_every_press() {
+        let there = AtomicBool::new(false);
+        let steps = done(
+            || there.load(Relaxed),
+            LONG,
+            LONG,
+            |press| {
+                (0..5).for_each(|_| press(Sound::Move));
+            },
+        );
+        assert_eq!(steps, ["none"]);
+        let steps = done(
+            || there.load(Relaxed),
+            LONG,
+            Duration::from_millis(100),
+            |press| {
+                press(Sound::Move);
+                a_moment();
+                there.store(true, Relaxed);
+                press(Sound::Select);
+                a_moment();
+            },
+        );
+        assert_eq!(steps, ["none", "opened", "silence, Select", "closed"]);
+    }
+
+    #[test]
+    fn presses_made_while_the_device_opened_are_not_played_on_top_of_each_other() {
+        let slow = || {
+            std::thread::sleep(Duration::from_millis(200));
+            true
+        };
+        let steps = done(slow, LONG, LONG, |press| {
+            [Sound::Move, Sound::Move, Sound::Select].into_iter().for_each(press);
+        });
+        assert_eq!(steps, ["opened", "silence, Select", "closed"]);
     }
 }
 
