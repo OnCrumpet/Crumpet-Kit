@@ -1,4 +1,4 @@
-import { Theme, Sounds, Reach, Button, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, Reach, Button, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
 
 export { Theme, Sounds, Reach }
 
@@ -49,4 +49,15 @@ export component Trial inherits Window {
             acted => { root.found += 1; }
         }
     }
+}
+
+// The shared ways to show a picture, beside each other on black.
+export component Pictures inherits Window {
+    width: 400px;
+    height: 100px;
+    background: black;
+    in property <image> picture;
+    Whole { x: 0px; y: 0px; width: 100px; height: 100px; picture: root.picture; }
+    AppIcon { x: 100px; y: 0px; size: 100px; icon: root.picture; }
+    AppIcon { x: 200px; y: 0px; size: 80px; icon: root.picture; may-widen: true; }
 }
