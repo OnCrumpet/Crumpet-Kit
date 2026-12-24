@@ -803,6 +803,11 @@ export component SearchField inherits Rectangle {
         input.focus();
         input.select-all();
     }
+    function clear() {
+        input.text = "";
+        root.edited("");
+        input.focus();
+    }
     property <Point> place: root.absolute-position;
     function here() {
         Reach.field-x = root.absolute-position.x;
@@ -870,13 +875,8 @@ export component SearchField inherits Rectangle {
             width: 28px;
             accessible-role: button;
             accessible-label: @tr("Clear search");
-            Press {
-                clicked => {
-                    input.text = "";
-                    root.edited("");
-                    input.focus();
-                }
-            }
+            accessible-action-default => { root.clear(); }
+            Press { clicked => { root.clear(); } }
             Text { text: "×"; color: Theme.text-dim; font-size: Theme.text-body; horizontal-alignment: center; vertical-alignment: center; }
         }
     }

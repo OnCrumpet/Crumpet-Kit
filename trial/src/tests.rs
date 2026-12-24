@@ -107,3 +107,18 @@ fn arrows_go_along_a_row_of_chips_that_slides() {
     let back = there.iter().rev().skip(1);
     assert_eq!(came, there.iter().chain(back).copied().collect::<Vec<_>>());
 }
+
+/// A screen reader presses a control by its action, not by the place it is drawn at: one
+/// that only a finger or a pointer could press would be named and then do nothing.
+#[test]
+fn a_screen_reader_can_clear_the_search() {
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    let clear = || ElementHandle::find_by_accessible_label(&trial, "Clear search").next();
+    assert!(clear().is_none(), "nothing to clear yet");
+    trial.set_words("chess".into());
+    clear().expect("a way to clear it").invoke_accessible_default_action();
+    assert_eq!(trial.get_words(), "");
+    assert_eq!(trial.get_asked(), "", "the app hears of it");
+    assert!(clear().is_none());
+}

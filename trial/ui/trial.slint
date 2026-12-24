@@ -12,6 +12,8 @@ export component Trial inherits Window {
     out property <int> pressed;
     out property <int> signed-in;
     out property <string> kind;
+    in-out property <string> words;
+    out property <string> asked: "nothing yet";
     VerticalLayout {
         padding: 24px;
         spacing: 16px;
@@ -28,7 +30,7 @@ export component Trial inherits Window {
         ChipRow {
             for kind in ["Action", "Adventure", "Arcade and platform", "Puzzle and word", "Board and card", "Role-playing", "Shooter", "Strategy", "Simulation", "Racing", "Sports"] : ChoiceChip { text: kind; clicked => { root.kind = kind; } }
         }
-        SearchField { }
+        SearchField { text <=> root.words; edited(words) => { root.asked = words; } }
         ProgressBar { value: 0.4; height: 6px; }
         LimitBanner { title: "GitHub asks for a pause"; note: "Until 14:05."; signin: true; sign-in => { root.signed-in += 1; } }
         SafetyRows { facts: root.facts; }
