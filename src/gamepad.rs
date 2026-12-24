@@ -23,11 +23,15 @@
 //! [Tried on Arch on 2026-12-05 with a made-up controller (a device the kernel
 //! presents as an Xbox pad, played by a script): in the TV layout right, down and
 //! the lower button opened an app's page and the right button went back; with the
-//! window not in front, nothing moved. Not tried with a controller in a hand, nor
+//! window not in front, nothing moved. How the thread sleeps was tried on Linux on
+//! 2026-12-24 with a made-up controller too, one that only the library was shown: not
+//! woken once with it at rest, a held direction repeated and stopped, nothing moved
+//! behind another window or on coming back. Not tried with a controller in a hand, nor
 //! on Windows or macOS.]
 
 use slint::platform::Key;
 use slint::ComponentHandle;
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// What a controller can say to the store.
@@ -213,6 +217,69 @@ fn read(event: &gilrs::EventType) -> Option<Did> {
     }
 }
 
+/// How often a direction being held is looked at, to repeat it.
+const REPEATING: Duration = Duration::from_millis(40);
+/// How long the controllers are left alone after one was used behind another window:
+/// everything a game's player does would wake the store otherwise.
+const BEHIND: Duration = Duration::from_millis(250);
+
+/// How long a controller that says much and means nothing is left alone: about as long as
+/// a picture is on screen, so that a press right after is not felt to be late.
+const TREMBLING: Duration = Duration::from_millis(15);
+
+/// All the controllers there are, by the library's number for each.
+#[derive(Debug, Default)]
+struct Pads {
+    each: HashMap<usize, Pad>,
+    /// The last press that counted, and whose it was (`said_twice`).
+    last: Option<(Press, usize, Instant)>,
+    /// The window was behind another, or the controller was not wanted, when last asked.
+    behind: bool,
+}
+
+impl Pads {
+    /// How long to wait for a controller to do something: only something held needs
+    /// looking at by the clock, and without it there is no end to the wait.
+    fn wait(&self) -> Option<Duration> {
+        self.each.values().any(|pad| pad.held.is_some()).then_some(REPEATING)
+    }
+
+    /// Take in what a controller did. What comes back is a press to act on now.
+    fn take(&mut self, from: usize, did: Did, now: Instant) -> Option<Press> {
+        let press = self.each.entry(from).or_default().take(did, now)?;
+        (!said_twice(&mut self.last, press, from, now)).then_some(press)
+    }
+
+    /// The same, of the library's event.
+    fn hear(&mut self, event: &gilrs::Event, now: Instant) -> Option<Press> {
+        if event.event == gilrs::EventType::Disconnected {
+            self.each.remove(&event.id.into());
+        }
+        self.take(event.id.into(), read(&event.event)?, now)
+    }
+
+    /// (Of several controllers holding a direction, one repeat a turn is enough.)
+    fn repeat(&mut self, now: Instant) -> Option<Press> {
+        let repeats: Vec<Press> = self.each.values_mut().filter_map(|pad| pad.tick(now)).collect();
+        repeats.first().copied()
+    }
+
+    /// Is the window to be told? Of a press; and once it was behind another, of anything
+    /// at all, to find out whether it still is.
+    fn tells(&self, pressed: &[Press]) -> bool {
+        self.behind || !pressed.is_empty()
+    }
+
+    /// Behind another window, whatever is held is let go of: a direction held while a
+    /// game was started must not run on when the store comes back.
+    fn answered(&mut self, in_front: bool) {
+        self.behind = !in_front;
+        if self.behind {
+            self.each.values_mut().for_each(Pad::let_go);
+        }
+    }
+}
+
 /// What the thread that reads controllers is called, for whoever looks at threads.
 const THREAD: &str = "gamepad"; // (not shown)
 
@@ -220,35 +287,40 @@ const THREAD: &str = "gamepad"; // (not shown)
 /// what they do to the window as key presses. Where controllers cannot be read at
 /// all (no such thing on this system, or it is not allowed), nothing happens.
 ///
+/// The thread sleeps until a controller does something, or one is plugged in. (On
+/// Windows the library has a thread of its own that looks a hundred times a second,
+/// controller or not, and nothing here can ask it not to.)
+///
 /// `wanted` is asked, in the window's own thread, each time something was pressed:
 /// `None` where the person switched the controller off, else whether the layout is
 /// one that moves by arrows (the TV's) or by Tab.
 pub fn listen<W: ComponentHandle + 'static>(ui: &W, wanted: fn(&W) -> Option<bool>) {
     let weak = ui.as_weak();
     let started = std::thread::Builder::new().name(THREAD.into()).spawn(move || {
-        let Ok(mut pads) = gilrs::Gilrs::new() else { return };
-        let mut each: std::collections::HashMap<gilrs::GamepadId, Pad> = std::collections::HashMap::new();
-        let mut last: Option<(Press, usize, Instant)> = None;
+        // (Rumble is not used, and would keep a thread waking twenty times a second.)
+        let Ok(mut library) = gilrs::GilrsBuilder::new().with_force_feedback(false).build() else { return };
+        let mut pads = Pads::default();
+        let mut for_nothing = 0;
         loop {
-            let event = pads.next_event_blocking(Some(Duration::from_millis(40)));
+            let wait = pads.wait();
+            let event = library.next_event_blocking(wait);
+            if event.is_none() && wait.is_none() && !pads.behind {
+                // Woken for nothing. Once is usual: the end of what a controller had to
+                // say. Again and again is a stick that trembles at rest, hundreds of
+                // times a second on some, or a library that can no longer wait.
+                for_nothing += 1;
+                if for_nothing > 3 {
+                    for_nothing = 0;
+                    std::thread::sleep(TREMBLING);
+                }
+                continue;
+            }
+            for_nothing = 0;
             let now = Instant::now();
             let mut pressed: Vec<Press> = Vec::new();
-            match event {
-                Some(event) if event.event == gilrs::EventType::Disconnected => {
-                    each.remove(&event.id);
-                }
-                Some(event) => {
-                    if let Some(did) = read(&event.event) {
-                        let press = each.entry(event.id).or_default().take(did, now);
-                        pressed.extend(press.filter(|press| !said_twice(&mut last, *press, event.id.into(), now)));
-                    }
-                }
-                None => {}
-            }
-            // (Of several controllers holding a direction, one repeat a turn is enough.)
-            let repeats: Vec<Press> = each.values_mut().filter_map(|pad| pad.tick(now)).collect();
-            pressed.extend(repeats.first());
-            if pressed.is_empty() {
+            pressed.extend(event.and_then(|event| pads.hear(&event, now)));
+            pressed.extend(pads.repeat(now));
+            if !pads.tells(&pressed) {
                 continue;
             }
             let (tell, sent) = std::sync::mpsc::channel::<bool>();
@@ -275,11 +347,16 @@ pub fn listen<W: ComponentHandle + 'static>(ui: &W, wanted: fn(&W) -> Option<boo
             if handed.is_err() {
                 return;
             }
-            // Behind another window, whatever is held is let go of: a direction held
-            // while a game was started must not run on when the store comes back.
-            if sent.recv_timeout(Duration::from_secs(2)) == Ok(false) {
-                each.values_mut().for_each(Pad::let_go);
+            let Ok(in_front) = sent.recv_timeout(Duration::from_secs(2)) else { continue };
+            if !in_front {
+                // What is done meanwhile is for whatever is in front, and is not acted
+                // on; but where the sticks are has to be known afterwards.
+                std::thread::sleep(BEHIND);
+                while let Some(event) = library.next_event() {
+                    pads.hear(&event, Instant::now());
+                }
             }
+            pads.answered(in_front);
         }
     });
     // (No thread to be had: the store works as it did without a controller.)
@@ -366,6 +443,53 @@ mod tests {
         // Another press, or the same one later, from the other controller is its own.
         assert!(!said_twice(&mut last, Press::Down, 1, now + Duration::from_millis(25)));
         assert!(!said_twice(&mut last, Press::Down, 0, now + Duration::from_millis(400)));
+    }
+
+    #[test]
+    fn the_clock_wakes_it_only_while_a_direction_is_held() {
+        let mut pads = Pads::default();
+        let now = Instant::now();
+        assert_eq!(pads.wait(), None, "asleep until a controller does something");
+        // OK does not repeat, so there is nothing to look at while it is held.
+        assert_eq!(pads.take(0, Did::Button(Press::Ok, true), now), Some(Press::Ok));
+        assert_eq!(pads.wait(), None);
+        assert_eq!(pads.take(0, Did::Button(Press::Down, true), now), Some(Press::Down));
+        assert_eq!(pads.wait(), Some(REPEATING));
+        assert_eq!(pads.repeat(now + BEFORE_REPEATING), Some(Press::Down));
+        // Another controller at rest changes nothing about that.
+        assert_eq!(pads.take(1, Did::Stick(Some(0.1), None), now), None);
+        assert_eq!(pads.wait(), Some(REPEATING));
+        assert_eq!(pads.take(0, Did::Button(Press::Down, false), now), None);
+        assert_eq!(pads.wait(), None);
+        // A stick is the same.
+        assert_eq!(pads.take(1, Did::Stick(Some(1.0), None), now), Some(Press::Right));
+        assert_eq!(pads.wait(), Some(REPEATING));
+        assert_eq!(pads.take(1, Did::Stick(Some(0.0), None), now), None);
+        assert_eq!(pads.wait(), None);
+    }
+
+    #[test]
+    fn behind_a_game_nothing_is_held_and_coming_back_is_noticed() {
+        let mut pads = Pads::default();
+        let now = Instant::now();
+        assert!(!pads.tells(&[]), "a stick that wavers is nobody's business");
+        let press = pads.take(0, Did::Stick(Some(1.0), None), now);
+        assert!(pads.tells(press.as_slice()));
+        pads.answered(true);
+        assert_eq!(pads.wait(), Some(REPEATING));
+        assert!(!pads.tells(&[]));
+        // The game comes in front with the stick still pushed over: no repeat, no clock.
+        pads.answered(false);
+        assert_eq!(pads.wait(), None);
+        assert_eq!(pads.repeat(now + Duration::from_secs(9)), None);
+        // From here anything at all is a reason to ask whether the store is back.
+        assert!(pads.tells(&[]));
+        // The stick came back while the game was played, which was taken in and not acted
+        // on: pushed the same way again, in front, it is a new push.
+        assert_eq!(pads.take(0, Did::Stick(Some(0.0), None), now), None);
+        pads.answered(true);
+        assert!(!pads.tells(&[]));
+        assert_eq!(pads.take(0, Did::Stick(Some(1.0), None), now), Some(Press::Right));
     }
 
     /// (An event of a button or a stick carries the device's own number for it, which
