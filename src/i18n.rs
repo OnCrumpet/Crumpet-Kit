@@ -69,12 +69,22 @@ struct Catalog {
     code: &'static str,
     exact: HashMap<String, String>,
     plurals: HashMap<String, Vec<String>>,
-    /// Counted messages as patterns: the singular's parts, the plural's, and the
-    /// singular that finds the forms in `plurals`.
-    counted: Vec<(Vec<String>, Vec<String>, String)>,
-    /// Patterns, longest fixed text first: the fixed parts around the gaps, and the
-    /// translation the gaps go into.
-    patterns: Vec<(Vec<String>, String)>,
+    /// Counted messages as patterns: the singular's parts, the plural's, which of the
+    /// gaps the number is in, and the singular that finds the forms in `plurals`.
+    counted: Vec<(Vec<String>, Vec<String>, usize, String)>,
+    /// Patterns, longest fixed text first.
+    patterns: Vec<Pattern>,
+}
+
+/// A message with something filled in.
+struct Pattern {
+    /// The fixed parts around the gaps.
+    parts: Vec<String>,
+    /// The translation the gaps go into.
+    translated: String,
+    /// The words of our own that a gap of this message takes ("today"). Any other single
+    /// word in a gap is a name, and an app may well be called "Files" or "Today".
+    words: Vec<String>,
 }
 
 fn current() -> &'static RwLock<Catalog> {
@@ -135,27 +145,44 @@ fn made_of(code: &'static str, files: &[(&str, &str)]) -> Catalog {
         for pair in english["counted"].as_array().into_iter().flatten() {
             if let (Some(one), Some(many)) = (pair[0].as_str(), pair[1].as_str()) {
                 if catalog.plurals.contains_key(one) {
-                    catalog.counted.push((parts(one), parts(many), one.to_string()));
+                    // "A torrent of {n} files, {} in all" has something else filled in too.
+                    let number = one.split("{n}").next().unwrap_or("").matches('{').count();
+                    catalog.counted.push((parts(one), parts(many), number, one.to_string()));
                 }
             }
         }
+        let filled = &english["filled"];
         for english in english["messages"].as_array().into_iter().flatten().filter_map(|message| message.as_str()) {
             if !english.contains('{') {
                 continue;
             }
             let fixed: usize = parts(english).iter().map(|p| p.trim().chars().count()).sum();
-            if let (true, Some(translated)) = (fixed >= 4, catalog.exact.get(english)) {
+            if let (true, Some(translated)) = (fixed >= 4, catalog.exact.get(english).cloned()) {
                 let parts = parts(english);
+                let words: Vec<String> = filled[english]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|w| w.as_str().map(str::to_string))
+                    .collect();
                 // "{}Installed to {}" begins with something that is often nothing at all
                 // ("Checksum verified. ", or no checksum): known without it too.
                 if let (true, Some(rest)) = (parts[0].is_empty() && parts.len() > 2, translated.strip_prefix("{}")) {
-                    catalog.patterns.push((parts[1..].to_vec(), rest.to_string()));
+                    let (parts, translated) = (parts[1..].to_vec(), rest.to_string());
+                    catalog.patterns.push(Pattern { parts, translated, words: words.clone() });
                 }
-                catalog.patterns.push((parts, translated.clone()));
+                // So does "{}Installed.", which without its beginning has no gap left. (Only
+                // where the gap brings its own space: " is in your library" is no message.)
+                if let ([start, rest], Some(translated)) = (parts.as_slice(), translated.strip_prefix("{}")) {
+                    if start.is_empty() && rest.starts_with(char::is_alphabetic) {
+                        catalog.exact.entry(rest.clone()).or_insert_with(|| translated.to_string());
+                    }
+                }
+                catalog.patterns.push(Pattern { parts, translated, words });
             }
         }
     }
-    catalog.patterns.sort_by_key(|(parts, _)| std::cmp::Reverse(parts.iter().map(String::len).sum::<usize>()));
+    catalog.patterns.sort_by_key(|pattern| std::cmp::Reverse(pattern.parts.iter().map(String::len).sum::<usize>()));
     catalog
 }
 
@@ -221,6 +248,16 @@ fn fill(translated: &str, args: &[String]) -> String {
     out
 }
 
+/// What goes in a gap of a translation: what was filled in may be a message itself
+/// ("Download failed: …"). A single word is a name, and names stay as they are, but for
+/// `words`, those the message is known to take.
+fn filling(catalog: &Catalog, gap: &str, words: &[String], depth: u8) -> String {
+    match gap.contains(' ') || words.iter().any(|word| word == gap) {
+        true => translate(catalog, gap, depth - 1).unwrap_or_else(|| gap.to_string()),
+        false => gap.to_string(),
+    }
+}
+
 fn translate(catalog: &Catalog, text: &str, depth: u8) -> Option<String> {
     if let Some(known) = catalog.exact.get(text) {
         return Some(known.clone());
@@ -234,26 +271,19 @@ fn translate(catalog: &Catalog, text: &str, depth: u8) -> Option<String> {
         return translate(catalog, trimmed, depth).map(|t| text.replacen(trimmed, &t, 1));
     }
     // A count: in the form the language uses for that number.
-    for (one, many, singular) in &catalog.counted {
-        if let Some([shown]) = gaps(one, text).or_else(|| gaps(many, text)).as_deref() {
-            if let Some(n) = number_in(shown) {
-                let forms = &catalog.plurals[singular];
-                let chosen = forms.get(form(catalog.code, n)).or(forms.last())?;
-                return Some(chosen.replace("{n}", shown));
-            }
+    for (one, many, number, singular) in &catalog.counted {
+        let Some(mut found) = gaps(one, text).or_else(|| gaps(many, text)) else { continue };
+        if let Some(n) = found.get(*number).and_then(|shown| number_in(shown)) {
+            let shown = found.remove(*number);
+            let forms = &catalog.plurals[singular];
+            let chosen = forms.get(form(catalog.code, n)).or(forms.last())?;
+            let rest: Vec<String> = found.iter().map(|gap| filling(catalog, gap, &[], depth)).collect();
+            return Some(fill(&chosen.replace("{n}", shown), &rest));
         }
     }
-    for (parts, translated) in &catalog.patterns {
+    for Pattern { parts, translated, words } in &catalog.patterns {
         if let Some(found) = gaps(parts, text) {
-            // What was filled in may be a message itself ("Download failed: …"); a
-            // single word is a name, and names stay as they are.
-            let args: Vec<String> = found
-                .iter()
-                .map(|gap| match gap.contains(' ') {
-                    true => translate(catalog, gap, depth - 1).unwrap_or_else(|| gap.to_string()),
-                    false => gap.to_string(),
-                })
-                .collect();
+            let args: Vec<String> = found.iter().map(|gap| filling(catalog, gap, words, depth)).collect();
             return Some(fill(translated, &args));
         }
     }
@@ -376,15 +406,18 @@ mod tests {
     use super::*;
 
     /// A few words such as an app has, in the languages the tests count in.
-    const ENGLISH: &str = r#"{"interface": [], "counted": [["{n} day ago", "{n} days ago"], ["{n} star", "{n} stars"]],
+    const ENGLISH: &str = r#"{"interface": [], "counted": [["{n} day ago", "{n} days ago"], ["{n} star", "{n} stars"], ["A torrent of {n} file, {} in all.", "A torrent of {n} files, {} in all."]],
         "messages": ["{} min played", "{} h {} min played", "Last played {}", "today", "Maintained: new version {}.",
-            "Not released yet.", "Steam is not installed on this device."]}"#;
+            "Not released yet.", "Steam is not installed on this device.", "{} was removed.", "{}Installed.", "Checksum verified. "],
+        "filled": {"Maintained: new version {}.": ["today"]}}"#;
     const GERMAN: &str = r#"{"{} min played": "{} Min. gespielt", "{} h {} min played": "{} Std. {} Min. gespielt",
         "Last played {}": "Zuletzt gespielt {}", "today": "heute", "{n} day ago": ["vor {n} Tag", "vor {n} Tagen"],
         "Maintained: new version {}.": "Gepflegt: neue Version {}.", "Not released yet.": "Noch nicht erschienen.",
-        "Steam is not installed on this device.": "Steam ist auf diesem Gerät nicht installiert."}"#;
+        "Steam is not installed on this device.": "Steam ist auf diesem Gerät nicht installiert.",
+        "{} was removed.": "{} wurde entfernt.", "{}Installed.": "{}Installiert.", "Checksum verified. ": "Prüfsumme bestätigt. "}"#;
     const RUSSIAN: &str = r#"{"{n} day ago": ["{n} день назад", "{n} дня назад", "{n} дней назад"],
-        "{n} star": ["{n} звезда", "{n} звезды", "{n} звёзд"]}"#;
+        "{n} star": ["{n} звезда", "{n} звезды", "{n} звёзд"],
+        "A torrent of {n} file, {} in all.": ["Торрент: {n} файл, всего {}.", "Торрент: {n} файла, всего {}.", "Торрент: {n} файлов, всего {}."]}"#;
     const ARABIC: &str = r#"{"{n} day ago": ["قبل {n} يوم", "قبل {n} يوم", "قبل {n} يومين", "قبل {n} أيام", "قبل {n} يومًا", "قبل {n} يوم"]}"#;
 
     #[test]
@@ -409,6 +442,27 @@ mod tests {
     }
 
     #[test]
+    fn a_word_of_ours_is_translated_in_a_sentence_and_a_name_is_not() {
+        let de = made_of("de", &[(GERMAN, ENGLISH)]);
+        let said = |text| translate(&de, text, 3);
+        assert_eq!(said("Maintained: new version today.").as_deref(), Some("Gepflegt: neue Version heute."));
+        // An app of that name, and a version of any.
+        assert_eq!(said("today was removed.").as_deref(), Some("today wurde entfernt."));
+        assert_eq!(said("Maintained: new version Files.").as_deref(), Some("Gepflegt: neue Version Files."));
+    }
+
+    #[test]
+    fn a_message_is_known_without_the_beginning_it_often_has_not() {
+        let de = made_of("de", &[(GERMAN, ENGLISH)]);
+        assert_eq!(translate(&de, "Installed.", 3).as_deref(), Some("Installiert."));
+        assert_eq!(
+            translate(&de, "Checksum verified. Installed.", 3).as_deref(),
+            Some("Prüfsumme bestätigt. Installiert.")
+        );
+        assert!(!de.exact.contains_key(" was removed."), "only where the beginning brings its own space");
+    }
+
+    #[test]
     fn locales_lead_to_a_language_of_ours_or_english() {
         assert_eq!(for_locale("pt_BR.UTF-8"), "pt");
         assert_eq!(for_locale("zh-Hans-CN"), "zh");
@@ -425,6 +479,11 @@ mod tests {
         assert_eq!(translate(&ru, "12 days ago", 3).as_deref(), Some("12 дней назад"));
         // Written short, counted by the number it stands for.
         assert_eq!(translate(&ru, "1.2k stars", 3).as_deref(), Some("1.2k звёзд"));
+        // With something else filled in beside the number.
+        assert_eq!(
+            translate(&ru, "A torrent of 23 files, 1.5 GB in all.", 3).as_deref(),
+            Some("Торрент: 23 файла, всего 1.5 GB.")
+        );
         let ar = made_of("ar", &[(ARABIC, ENGLISH)]);
         assert_eq!(translate(&ar, "34 days ago", 3).as_deref(), Some("قبل 34 يومًا"));
         assert_eq!(translate(&ar, "2 days ago", 3).as_deref(), Some("قبل 2 يومين"));
