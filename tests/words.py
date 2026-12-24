@@ -42,6 +42,10 @@ class Gathering(unittest.TestCase):
             self.assertEqual(gathered(f'let run = "{text}";'), [])
         self.assertEqual(gathered('let kept = "for the log"; // (not shown)'), [])
 
+    def test_one_thing_only_tests_use_does_not_end_the_file(self):
+        code = 'impl A {\n    #[cfg(all(test, unix))]\n    fn b() {}\n    fn c() { d("Not signed in"); }\n}'
+        self.assertEqual(gathered(code), ["Not signed in"])
+
     def test_tests_are_not_read(self):
         for mark in ("#[cfg(test)]", "#[cfg(all(test, unix))]"):
             self.assertEqual(gathered(f'let a = "Not signed in";\n{mark}\nmod tests {{ let b = "Some words"; }}'), ["Not signed in"])

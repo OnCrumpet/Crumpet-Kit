@@ -127,8 +127,9 @@ def rust_filled(paths, fills):
 
 def without_tests(source):
     """A Rust file up to its tests, those for one system only among them
-    (`#[cfg(all(test, unix))]`): they stand at the end of it."""
-    tests = re.search(r"#\[cfg\((?:test|all\(test\b[^\]]*)\)\]", source)
+    (`#[cfg(all(test, unix))]`): they stand at the end of it, at the start of a line. (One
+    thing further in that only tests use does not end the file.)"""
+    tests = re.search(r"^#\[cfg\((?:test|all\(test\b[^\]]*)\)\]", source, re.MULTILINE)
     return source[:tests.start()] if tests and tests.start() > 0 else source
 
 
