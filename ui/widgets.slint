@@ -50,6 +50,10 @@ export global Reach {
     out property <length> y;
     out property <length> width;
     out property <length> height;
+    // While an arrow goes round every control to see where each is (src/around.rs), nothing
+    // may slide or scroll to those it passes: the app sets this before, and takes it off
+    // once the arrow has come to one.
+    in-out property <bool> going-round;
     // Where the page's field to type in is, which cannot say when it is come to.
     in-out property <length> field-x;
     in-out property <length> field-y;
@@ -71,14 +75,45 @@ export global Reach {
     }
 }
 
+// A picture shown whole, in its own shape, in the middle of the room it is given
+// (or at its left). A picture of nearly the room's shape fills it, so that no sliver
+// of the ground shows beside it: that cuts less than a twentieth of it.
+export component Whole inherits Rectangle {
+    in property <image> picture;
+    in property <length> corner: 0px;
+    in property <bool> left;
+    in property <color> edge: transparent;
+    // How far it is dimmed: a card the remote is not on.
+    in property <float> dim: 0;
+    property <float> shape: picture.height > 0 ? picture.width / picture.height : 1;
+    property <length> wanted: root.height * root.shape;
+    property <bool> snug: abs((root.wanted - root.width) / 1px) < root.width / 1px * 0.05;
+    property <length> w: root.snug ? root.width : min(root.width, root.wanted);
+    Rectangle {
+        x: root.left ? 0 : (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.w;
+        height: root.snug ? parent.height : self.width / max(0.01, root.shape);
+        border-radius: root.corner;
+        border-width: root.edge == transparent ? 0px : 1px;
+        border-color: root.edge;
+        clip: true;
+        visible: picture.width > 0;
+        Image { width: parent.width; height: parent.height; source: root.picture; image-fit: cover; accessible-role: none; }
+        if root.dim > 0 : Rectangle { background: #0b0d12; opacity: root.dim; }
+    }
+}
+
 export component AppIcon inherits Rectangle {
     in property <string> initials;
     in property <color> tint;
     in property <image> icon;
     in property <length> size: 44px;
-    // How many times as wide as it is high: more than 1 where a game's wide art is
-    // shown whole, not as the square cut from its middle.
-    in property <float> wide: 1;
+    // Where there is room beside it, a game's wide art makes it wider than it is high;
+    // elsewhere it stays a square, with the art whole inside it.
+    in property <bool> may-widen;
+    // How many times as wide as it is high.
+    property <float> wide: root.may-widen && icon.height > 0 && icon.width > icon.height * 1.3 ? min(icon.width / icon.height, 2.2) : 1;
     property <bool> has-picture: icon.width > 0;
     // The picture is a good deal smaller than the box (a site's 180-pixel icon in a
     // TV's large preview): it is drawn at its own size on a plate of the app's
@@ -102,7 +137,8 @@ export component AppIcon inherits Rectangle {
         source: icon;
         width: 100%;
         height: 100%;
-        image-fit: cover;
+        // (Not a square: a game's wide art in a small square is shown whole in it.)
+        image-fit: abs(icon.width / max(1, icon.height) - root.wide) < 0.06 * root.wide ? cover : contain;
     }
     if little : Rectangle {
         width: min(icon.width * 1px, root.width * 0.8) + root.size * 0.08;
@@ -149,6 +185,9 @@ export component ChoiceChip inherits Rectangle {
     // A font to draw the words in, where the usual one may lack them (a language's
     // own name, in its own writing). Empty for the usual one.
     in property <string> font-family;
+    // It is chosen or not, and a screen reader says which. Off for one that only does
+    // something ("Search", "New list").
+    in property <bool> choice: true;
     callback clicked;
     forward-focus: fs;
     height: 32px;
@@ -159,7 +198,8 @@ export component ChoiceChip inherits Rectangle {
     border-color: fs.has-focus ? Theme.focus : Theme.edge;
     accessible-role: button;
     accessible-label: text;
-    accessible-item-selected: selected;
+    accessible-item-selectable: root.choice;
+    accessible-item-selected: root.choice && root.selected;
     accessible-action-default => { root.clicked(); }
     animate background { duration: Theme.quick; }
     fs := FocusScope {
@@ -213,6 +253,10 @@ export component Press inherits Rectangle {
     // For what cuts off anything drawn outside it (a picture with rounded corners): the
     // ring goes just inside instead, two-toned so it shows on a picture of any colour.
     in property <bool> ring-inside;
+    // For what stays where it is while the page under it is scrolled (the pages' names
+    // along the top): how far that is. An arrow then takes it to lie above the whole page,
+    // not in the middle of what has gone from sight behind it.
+    in property <length> page-scrolled;
     out property <bool> has-hover: ta.has-hover;
     out property <bool> pressed: ta.pressed;
     out property <bool> has-focus: fs.has-focus;
@@ -245,7 +289,7 @@ export component Press inherits Rectangle {
     fs := FocusScope {
         enabled: root.enabled;
         focus-on-click: false;
-        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y - root.page-scrolled, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 root.clicked();
@@ -596,6 +640,7 @@ export component ChipRow inherits Rectangle {
     in property <length> inset-bottom;
     row := Flickable {
         content-width: max(self.width, chips.preferred-width);
+        animate content-x { duration: 0ms; }
         chips := HorizontalLayout {
             padding-left: root.inset-left;
             padding-right: root.inset-right;
@@ -605,9 +650,22 @@ export component ChipRow inherits Rectangle {
             @children
         }
     }
-    // The chip the keyboard is on slides into view.
-    property <int> reached: Reach.tick;
+    // The chip the keyboard is on slides into view: the one an arrow came to, not those it
+    // went by. (Slint begins to slide to each of these by itself. That is put back, and the
+    // animation of no length takes the place of Slint's own, which a plain change does not.)
+    property <length> held;
+    property <bool> been-round;
+    property <int> reached: Reach.going-round ? -1 : Reach.tick;
     changed reached => {
+        if (Reach.going-round) {
+            root.held = row.content-x;
+            root.been-round = true;
+            return;
+        }
+        if (root.been-round) {
+            root.been-round = false;
+            row.content-x = root.held;
+        }
         if (Reach.y >= root.absolute-position.y - 1px && Reach.y < root.absolute-position.y + root.height) {
             if (Reach.x < root.absolute-position.x + 40px) {
                 row.content-x = min(0px, row.content-x + root.absolute-position.x + 40px - Reach.x);
@@ -736,7 +794,20 @@ export component TextField inherits Rectangle {
     changed has-focus => { if (root.has-focus) { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
     callback accepted(string);
     callback edited(string);
+    // Down (true) or Up was pressed in a single line: see SearchField's.
+    callback leave(bool);
     forward-focus: input;
+    // (A field cannot say when it is come to: see `Reach`.)
+    property <Point> place: root.absolute-position;
+    function here() {
+        Reach.field-x = root.absolute-position.x;
+        Reach.field-y = root.absolute-position.y;
+        Reach.field-width = root.width;
+        Reach.field-height = root.height;
+    }
+    init => { root.here(); }
+    changed place => { root.here(); }
+    changed width => { root.here(); }
     min-height: root.lines ? max(110px, input.preferred-height + 20px) : 40px;
     border-radius: Theme.corner-small;
     background: Theme.bg;
@@ -768,6 +839,13 @@ export component TextField inherits Rectangle {
         accessible-label: root.label;
         accepted => { root.accepted(self.text); }
         edited => { root.edited(self.text); }
+        key-pressed(event) => {
+            if (!root.lines && (event.text == Key.DownArrow || event.text == Key.UpArrow)) {
+                root.leave(event.text == Key.DownArrow);
+                return accept;
+            }
+            reject
+        }
     }
 }
 
@@ -784,6 +862,11 @@ export component SearchField inherits Rectangle {
     public function grab-focus() {
         input.focus();
         input.select-all();
+    }
+    function clear() {
+        input.text = "";
+        root.edited("");
+        input.focus();
     }
     property <Point> place: root.absolute-position;
     function here() {
@@ -852,13 +935,8 @@ export component SearchField inherits Rectangle {
             width: 28px;
             accessible-role: button;
             accessible-label: @tr("Clear search");
-            Press {
-                clicked => {
-                    input.text = "";
-                    root.edited("");
-                    input.focus();
-                }
-            }
+            accessible-action-default => { root.clear(); }
+            Press { clicked => { root.clear(); } }
             Text { text: "×"; color: Theme.text-dim; font-size: Theme.text-body; horizontal-alignment: center; vertical-alignment: center; }
         }
     }
@@ -870,6 +948,10 @@ export component EmptyState inherits VerticalLayout {
     in property <string> body;
     in property <string> action;
     in property <bool> error;
+    // Whether its button has the keyboard as it comes: for an app got about by a remote or
+    // keys, where this is all there is on the page. (Not while the person types the words
+    // that found nothing: it would take the keyboard from the field.)
+    in property <bool> by-keys;
     callback acted;
     alignment: center;
     spacing: 10px;
@@ -888,7 +970,12 @@ export component EmptyState inherits VerticalLayout {
     if action != "" : HorizontalLayout {
         alignment: center;
         padding-top: 6px;
-        Button { text: action; primary: false; clicked => { root.acted(); } }
+        Button {
+            text: action;
+            primary: false;
+            init => { if (root.by-keys) { self.focus(); } }
+            clicked => { root.acted(); }
+        }
     }
 }
 

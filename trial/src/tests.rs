@@ -1,6 +1,9 @@
-use crate::{Sounds, Theme, Trial};
+use crate::{Pictures, Reach, Sounds, Theme, Trial};
+use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
-use slint::ComponentHandle;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+use slint::platform::{Key, Platform, WindowAdapter, WindowEvent};
+use slint::{ComponentHandle, Image, PhysicalSize, PlatformError, Rgb8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -32,4 +35,157 @@ fn an_app_and_the_shared_parts_reach_each_other() {
     // say; that a sound asked for reaches the app is what is looked at here.]
     trial.global::<Sounds>().invoke_play(3);
     assert_eq!(heard.borrow().last(), Some(&3));
+}
+
+fn told(trial: &Trial) -> Told {
+    let reach = trial.global::<Reach>();
+    Told {
+        tick: reach.get_tick(),
+        place: Place { x: reach.get_x(), y: reach.get_y(), width: reach.get_width(), height: reach.get_height() },
+        field: Place {
+            x: reach.get_field_x(),
+            y: reach.get_field_y(),
+            width: reach.get_field_width(),
+            height: reach.get_field_height(),
+        },
+    }
+}
+
+fn settle() {
+    for _ in 0..5 {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    }
+}
+
+fn arrow(trial: &Trial, way: Way, fresh: bool) {
+    trial.global::<Reach>().set_going_round(true);
+    step(trial, way, fresh, true, told, |trial| trial.global::<Reach>().set_going_round(false));
+    settle();
+}
+
+fn enter(trial: &Trial) {
+    let text: slint::SharedString = Key::Return.into();
+    trial.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    trial.window().dispatch_event(WindowEvent::KeyReleased { text });
+    settle();
+}
+
+/// A row of chips wider than the window slides to the one the keyboard is on, and an arrow
+/// goes from each to the next all the same, there and back.
+#[test]
+fn arrows_go_along_a_row_of_chips_that_slides() {
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    trial.window().set_size(slint::LogicalSize::new(390.0, 720.0));
+    trial.show().unwrap();
+    settle();
+    arrow(&trial, Way::Down, true);
+    arrow(&trial, Way::Down, false);
+    let mut came = Vec::new();
+    for way in [Way::Right, Way::Left] {
+        for _ in 0..11 {
+            enter(&trial);
+            let kind = trial.get_kind().to_string();
+            if came.last() != Some(&kind) {
+                came.push(kind);
+            }
+            arrow(&trial, way, false);
+        }
+    }
+    let there = [
+        "Action",
+        "Adventure",
+        "Arcade and platform",
+        "Puzzle and word",
+        "Board and card",
+        "Role-playing",
+        "Shooter",
+        "Strategy",
+        "Simulation",
+        "Racing",
+        "Sports",
+    ];
+    let back = there.iter().rev().skip(1);
+    assert_eq!(came, there.iter().chain(back).copied().collect::<Vec<_>>());
+}
+
+/// A screen reader presses a control by its action, not by the place it is drawn at: one
+/// that only a finger or a pointer could press would be named and then do nothing.
+#[test]
+fn a_screen_reader_can_clear_the_search() {
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    let clear = || ElementHandle::find_by_accessible_label(&trial, "Clear search").next();
+    assert!(clear().is_none(), "nothing to clear yet");
+    trial.set_words("chess".into());
+    clear().expect("a way to clear it").invoke_accessible_default_action();
+    assert_eq!(trial.get_words(), "");
+    assert_eq!(trial.get_asked(), "", "the app hears of it");
+    assert!(clear().is_none());
+}
+
+/// On a TV where nothing is installed, the first OK presses the one button there is; with a
+/// pointer or a finger the keyboard stays where it was.
+#[test]
+fn the_button_of_an_empty_page_has_the_keyboard_when_got_about_by_keys() {
+    i_slint_backend_testing::init_no_event_loop();
+    for by_keys in [true, false] {
+        let trial = Trial::new().unwrap();
+        trial.set_by_keys(by_keys);
+        trial.set_away(true);
+        trial.show().unwrap();
+        settle();
+        enter(&trial);
+        assert_eq!(trial.get_found(), 0);
+        trial.set_away(false);
+        settle();
+        // (A window makes what is behind an `if` when it is next looked through.)
+        assert!(ElementHandle::find_by_accessible_label(&trial, "Find something").next().is_some());
+        enter(&trial);
+        assert_eq!(trial.get_found(), i32::from(by_keys), "by keys: {by_keys}");
+    }
+}
+
+/// What draws a window into memory, to look at its pixels.
+struct Drawn(Rc<MinimalSoftwareWindow>);
+
+impl Platform for Drawn {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+        Ok(self.0.clone())
+    }
+}
+
+/// Wide art is shown to both its ends, on a page, in a square and in an icon that may be
+/// wider than it is high.
+#[test]
+fn no_picture_loses_its_sides() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Drawn(window.clone()))).unwrap();
+    let pictures = Pictures::new().unwrap();
+    // Twice as wide as it is high: green, with a red left end and a blue right one.
+    let (red, green, blue) = (Rgb8Pixel::new(255, 0, 0), Rgb8Pixel::new(0, 255, 0), Rgb8Pixel::new(0, 0, 255));
+    let mut art = SharedPixelBuffer::<Rgb8Pixel>::new(400, 200);
+    for (at, pixel) in art.make_mut_slice().iter_mut().enumerate() {
+        *pixel = match at % 400 {
+            0..80 => red,
+            320..400 => blue,
+            _ => green,
+        };
+    }
+    pictures.set_picture(Image::from_rgb8(art));
+    pictures.show().unwrap();
+    window.set_size(PhysicalSize::new(400, 100));
+    let mut seen = vec![Rgb8Pixel::default(); 400 * 100];
+    assert!(window.draw_if_needed(|renderer| {
+        renderer.render(&mut seen, 400);
+    }));
+    let at = |x: usize, y: usize| seen[y * 400 + x];
+    // In a square, whole across its middle and nothing of it above.
+    for from in [0, 100] {
+        assert_eq!([at(from + 5, 50), at(from + 50, 50), at(from + 94, 50)], [red, green, blue], "from {from}");
+        assert_ne!(at(from + 50, 10), green, "from {from}");
+    }
+    // Where there is room beside it: as wide as the art, and as high as the icon.
+    assert_eq!([at(205, 40), at(280, 5), at(280, 74), at(354, 40)], [red, green, green, blue]);
+    assert_eq!(at(365, 40), Rgb8Pixel::default());
 }

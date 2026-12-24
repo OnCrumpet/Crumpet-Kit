@@ -3,7 +3,7 @@ members = ["trial"]
 
 [package]
 name = "crumpet-kit"
-version = "0.2.0"
+version = "0.3.0"
 description = "What Crumpet Market and Crumpet Games have in common: buttons, lists, languages, sounds and controller support"
 edition = "2021"
 # The oldest Rust that builds it: what Slint, the interface toolkit, asks for.
@@ -33,6 +33,11 @@ slint = { version = "=1.19.0", default-features = false, features = ["backend-wi
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
 # Reading a game controller, so that an app can be driven from one (src/gamepad.rs).
 gilrs = "0.11"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Android's own player for short sounds is reached through Java. The app hands over the
+# virtual machine as this crate has it, so an app uses the same 0.22 as here.
+jni = "0.22"
 
 [build-dependencies]
 slint-build = { version = "=1.19.0", features = ["experimental-module-builds"] }

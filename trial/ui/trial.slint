@@ -1,6 +1,6 @@
-import { Theme, Sounds, Button, ChoiceChip, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, Reach, Button, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
 
-export { Theme, Sounds }
+export { Theme, Sounds, Reach }
 
 // One of each shared part, in a window of an app that knows nothing else of them.
 export component Trial inherits Window {
@@ -11,6 +11,13 @@ export component Trial inherits Window {
     in property <[SafetyFact]> facts;
     out property <int> pressed;
     out property <int> signed-in;
+    out property <string> kind;
+    in property <bool> by-keys;
+    // Another page is shown, without the block that says there is nothing.
+    in property <bool> away;
+    out property <int> found;
+    in-out property <string> words;
+    out property <string> asked: "nothing yet";
     VerticalLayout {
         padding: 24px;
         spacing: 16px;
@@ -23,7 +30,11 @@ export component Trial inherits Window {
             Chip { text: "Sandboxed"; }
             ChoiceChip { text: "Games"; selected: true; }
         }
-        SearchField { }
+        // More kinds than fit beside each other.
+        ChipRow {
+            for kind in ["Action", "Adventure", "Arcade and platform", "Puzzle and word", "Board and card", "Role-playing", "Shooter", "Strategy", "Simulation", "Racing", "Sports"] : ChoiceChip { text: kind; clicked => { root.kind = kind; } }
+        }
+        SearchField { text <=> root.words; edited(words) => { root.asked = words; } }
         ProgressBar { value: 0.4; height: 6px; }
         LimitBanner { title: "GitHub asks for a pause"; note: "Until 14:05."; signin: true; sign-in => { root.signed-in += 1; } }
         SafetyRows { facts: root.facts; }
@@ -31,6 +42,22 @@ export component Trial inherits Window {
             alignment: start;
             InstallCorner { name: "Plex HTPC"; status: "Downloading"; progress: 0.6; }
         }
-        EmptyState { title: "Nothing here yet"; }
+        if !root.away : EmptyState {
+            title: "Nothing here yet";
+            action: "Find something";
+            by-keys: root.by-keys;
+            acted => { root.found += 1; }
+        }
     }
+}
+
+// The shared ways to show a picture, beside each other on black.
+export component Pictures inherits Window {
+    width: 400px;
+    height: 100px;
+    background: black;
+    in property <image> picture;
+    Whole { x: 0px; y: 0px; width: 100px; height: 100px; picture: root.picture; }
+    AppIcon { x: 100px; y: 0px; size: 100px; icon: root.picture; }
+    AppIcon { x: 200px; y: 0px; size: 80px; icon: root.picture; may-widen: true; }
 }

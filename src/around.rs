@@ -51,7 +51,9 @@ impl Place {
 
 /// The nearest place that way, or none. One straight ahead is before one to the side, and
 /// sideways, what is in the same row is before anything else, however far along it is.
-pub fn nearest(from: Place, places: &[Place], way: Way) -> Option<usize> {
+/// `out_of_row`: sideways may lead to another row where there is nothing more in this one,
+/// as from pages named at the side into the page.
+pub fn nearest(from: Place, places: &[Place], way: Way, out_of_row: bool) -> Option<usize> {
     let (_, end, low, high) = from.along(way);
     // (Places that touch, or overlap by a hair, are still one after the other.)
     let slack = 2.0;
@@ -63,6 +65,9 @@ pub fn nearest(from: Place, places: &[Place], way: Way) -> Option<usize> {
         }
         let aside = (its_low - high).max(low - its_high).max(0.0);
         let other_row = aside > 0.0 && matches!(way, Way::Left | Way::Right);
+        if other_row && !out_of_row {
+            continue;
+        }
         let far = begin - end + aside * 3.0 + if other_row { 100_000.0 } else { 0.0 };
         let edge = its_low;
         if best.is_none_or(|(b, e, _)| far < b - 0.5 || (far < b + 0.5 && edge < e)) {
@@ -88,18 +93,26 @@ const MANY: usize = 400;
 /// Go to the nearest control that way. `fresh`: the keyboard is on nothing yet, and goes to
 /// the first there is. `done` is called once it is there: until then the page must not
 /// scroll to what the keyboard comes to, or the places found are no longer true.
-pub fn step<W: ComponentHandle + 'static>(ui: &W, way: Way, fresh: bool, told: fn(&W) -> Told, done: fn(&W)) {
+/// `out_of_row`: see [`nearest`].
+pub fn step<W: ComponentHandle + 'static>(
+    ui: &W,
+    way: Way,
+    fresh: bool,
+    out_of_row: bool,
+    told: fn(&W) -> Told,
+    done: fn(&W),
+) {
     let weak = ui.as_weak();
     // After the key at hand is done with: not from inside its own handling.
     slint::Timer::single_shot(Duration::ZERO, move || {
         if let Some(ui) = weak.upgrade() {
-            go(&ui, way, fresh, told);
+            go(&ui, way, fresh, out_of_row, told);
             done(&ui);
         }
     });
 }
 
-fn go<W: ComponentHandle>(ui: &W, way: Way, fresh: bool, told: fn(&W) -> Told) {
+fn go<W: ComponentHandle>(ui: &W, way: Way, fresh: bool, out_of_row: bool, told: fn(&W) -> Told) {
     let on = || {
         let before = told(ui).tick;
         tab(ui);
@@ -127,7 +140,7 @@ fn go<W: ComponentHandle>(ui: &W, way: Way, fresh: bool, told: fn(&W) -> Told) {
     }
     // Once round and one on: the last is where the keyboard was, and it is on the first.
     let was = places.len() - 1;
-    let to = nearest(places[was], &places[..was], way).unwrap_or(was);
+    let to = nearest(places[was], &places[..was], way, out_of_row).unwrap_or(was);
     (0..to).for_each(|_| tab(ui));
 }
 
@@ -156,7 +169,7 @@ mod tests {
             at(390.0, 60.0, 80.0, 30.0),
             at(300.0, 110.0, 600.0, 90.0),
         ];
-        let go = |from: usize, way| nearest(page[from], &page, way);
+        let go = |from: usize, way| nearest(page[from], &page, way, true);
         assert_eq!(go(0, Way::Down), Some(1));
         assert_eq!(go(0, Way::Right), Some(2), "from the side into the page");
         assert_eq!(go(2, Way::Left), Some(0));
@@ -170,6 +183,9 @@ mod tests {
         assert_eq!(go(0, Way::Up), None);
         // From the side there is always a way into the page, with nothing beside it too.
         let below = at(0.0, 300.0, 200.0, 40.0);
-        assert_eq!(nearest(below, &page, Way::Right), Some(5));
+        assert_eq!(nearest(below, &page, Way::Right, true), Some(5));
+        // Unless the pages are named along the top, where that would lead nowhere sensible.
+        assert_eq!(nearest(below, &page, Way::Right, false), None);
+        assert_eq!(nearest(page[3], &page, Way::Right, false), Some(4));
     }
 }
