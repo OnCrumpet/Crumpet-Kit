@@ -1,27 +1,31 @@
 {
+ "A protection": "보호",
+ "A risk": "위험",
+ "Access": "접근",
  "Clear search": "검색어 지우기",
+ "Download check": "다운로드 확인",
+ "How it is built": "빌드 방식",
  "Less info": "간단히",
  "More info": "자세히",
+ "New line": "새 줄",
+ "Permissions it asks for": "요청하는 권한",
+ "Publisher": "게시자",
  "Read more": "더 보기",
  "Read more of what it is": "자세한 소개 읽기",
+ "Review process": "검토 절차",
  "Search": "검색",
  "Search apps": "앱 검색",
+ "Sign in to GitHub": "GitHub에 로그인",
  "Updates": "업데이트",
+ "Working": "작업 중",
+ "Worth knowing": "알아 둘 점",
+ "Write it on your phone": "휴대폰으로 쓰기",
  "delete": "삭제",
  "done": "완료",
  "enter": "확인",
  "search": "검색",
  "shift": "shift",
  "space": "스페이스",
- "A protection": "보호",
- "A risk": "위험",
- "Worth knowing": "알아 둘 점",
- "Access": "접근",
- "Download check": "다운로드 확인",
- "How it is built": "빌드 방식",
- "Permissions it asks for": "요청하는 권한",
- "Publisher": "게시자",
- "Review process": "검토 절차",
  "{n} protection": [
   "보호 {n}개"
  ],
@@ -33,9 +37,5 @@
  ],
  "{n} to know": [
   "참고 {n}개"
- ],
- "Working": "작업 중",
- "New line": "새 줄",
- "Write it on your phone": "휴대폰으로 쓰기",
- "Sign in to GitHub": "GitHub에 로그인"
+ ]
 }

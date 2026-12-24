@@ -1,27 +1,31 @@
 {
+ "A protection": "保護",
+ "A risk": "リスク",
+ "Access": "アクセス",
  "Clear search": "検索を消去",
+ "Download check": "ダウンロードの確認",
+ "How it is built": "ビルド方法",
  "Less info": "詳細を隠す",
  "More info": "詳細を表示",
+ "New line": "改行",
+ "Permissions it asks for": "要求している権限",
+ "Publisher": "公開元",
  "Read more": "続きを読む",
  "Read more of what it is": "これが何かをもっと読む",
+ "Review process": "審査の仕組み",
  "Search": "検索",
  "Search apps": "アプリを検索",
+ "Sign in to GitHub": "GitHub にサインイン",
  "Updates": "アップデート",
+ "Working": "処理中",
+ "Worth knowing": "知っておくとよいこと",
+ "Write it on your phone": "スマートフォンで入力",
  "delete": "削除",
  "done": "完了",
  "enter": "確定",
  "search": "検索",
  "shift": "shift",
  "space": "スペース",
- "A protection": "保護",
- "A risk": "リスク",
- "Worth knowing": "知っておくとよいこと",
- "Access": "アクセス",
- "Download check": "ダウンロードの確認",
- "How it is built": "ビルド方法",
- "Permissions it asks for": "要求している権限",
- "Publisher": "公開元",
- "Review process": "審査の仕組み",
  "{n} protection": [
   "保護 {n} 件"
  ],
@@ -33,9 +37,5 @@
  ],
  "{n} to know": [
   "注意点 {n} 件"
- ],
- "Working": "処理中",
- "New line": "改行",
- "Write it on your phone": "スマートフォンで入力",
- "Sign in to GitHub": "GitHub にサインイン"
+ ]
 }
