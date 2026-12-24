@@ -171,6 +171,48 @@ fn a_screen_reader_can_clear_the_search() {
     assert!(clear().is_none());
 }
 
+/// The question a button asks before it takes something away is there to be read: a double
+/// click, or a key held down, is one press.
+#[test]
+fn a_double_click_or_a_held_key_does_not_answer_the_question_it_brought_up() {
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    trial.show().unwrap();
+    settle();
+    let there = |label: &str| ElementHandle::find_by_accessible_label(&trial, label).next();
+    let press = |label: &str| there(label).unwrap().invoke_accessible_default_action();
+    press("Remove");
+    press("Press again to remove");
+    assert_eq!(trial.get_removed(), 0, "a double click");
+    settle();
+    press("Press again to remove");
+    assert_eq!(trial.get_removed(), 1);
+
+    // By key: to it, and held down for a while.
+    let reach = trial.global::<Reach>();
+    let at = there("Remove").unwrap().absolute_position();
+    let mut stops = 0;
+    while (reach.get_x() - at.x).abs() > 1.0 || (reach.get_y() - at.y).abs() > 1.0 {
+        assert!(stops < 20, "Tab never came to it");
+        let text: slint::SharedString = Key::Tab.into();
+        trial.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        trial.window().dispatch_event(WindowEvent::KeyReleased { text });
+        stops += 1;
+    }
+    let text: slint::SharedString = Key::Return.into();
+    trial.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    settle();
+    for _ in 0..20 {
+        trial.window().dispatch_event(WindowEvent::KeyPressRepeated { text: text.clone() });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+    }
+    trial.window().dispatch_event(WindowEvent::KeyReleased { text });
+    assert_eq!(trial.get_removed(), 1, "held down");
+    assert!(there("Press again to remove").is_some(), "it still asks");
+    enter(&trial);
+    assert_eq!(trial.get_removed(), 2, "pressed again");
+}
+
 /// On a TV where nothing is installed, the first OK presses the one button there is; with a
 /// pointer or a finger the keyboard stays where it was.
 #[test]

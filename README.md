@@ -2,7 +2,8 @@
 
 What [Crumpet Market](https://github.com/OnCrumpet/Crumpet-Market) and Crumpet Games
 have in common, so that it is written once: how things look, the twelve languages, the
-on-screen keyboard's keys, a game controller read as a remote, and the quiet sounds.
+on-screen keyboard's keys, a game controller read as a remote, the quiet sounds, and an app
+started once.
 
 It is a library for those two apps and not an app. What finds, installs and starts
 things is [Crumpet Fetch](https://github.com/OnCrumpet/Crumpet-Fetch).
@@ -10,7 +11,7 @@ things is [Crumpet Fetch](https://github.com/OnCrumpet/Crumpet-Fetch).
 | Where | What |
 |---|---|
 | `ui/` | Colours and sizes (`theme.slint`), buttons, chips, fields and marks (`widgets.slint`). `kit.slint` lists what an app may use |
-| `src/` | The Rust side: languages, keyboard, controller, sounds, lists |
+| `src/` | The Rust side: languages, keyboard, controller, sounds, lists, one window at a time |
 | `i18n/` | The words of what is here, in each language |
 | `scripts/` | `i18n.py` checks those; `words.py` is what each app's own script uses |
 | `trial/` | The smallest app that uses it, for the tests and to look at |

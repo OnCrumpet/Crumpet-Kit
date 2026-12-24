@@ -2,8 +2,8 @@
 //!
 //! The look (`ui/`: colours, buttons, chips, fields and marks, imported by an app's own
 //! `.slint` files from `"@CrumpetKit"`), the languages, the on-screen keyboard's keys, a
-//! game controller read as a remote, the quiet sounds, and changing a list on screen
-//! without making it again. Nothing here knows which app it is in: what differs is given
+//! game controller read as a remote, the quiet sounds, changing a list on screen
+//! without making it again, and starting an app once. Nothing here knows which app it is in: what differs is given
 //! by the app.
 
 /// The Rust side of the shared `.slint` files.
@@ -16,6 +16,9 @@ pub mod around;
 #[cfg(not(target_os = "android"))]
 pub mod gamepad;
 pub mod i18n;
+// (Android itself starts an app once.)
+#[cfg(not(target_os = "android"))]
+pub mod instance;
 pub mod models;
 pub mod osk;
 pub mod sound;

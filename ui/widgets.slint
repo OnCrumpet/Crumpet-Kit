@@ -216,7 +216,10 @@ export component ChoiceChip inherits Rectangle {
         focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
-                root.clicked();
+                // (Held down, the keyboard says it again and again: that is one press.)
+                if (!event.repeat) {
+                    root.clicked();
+                }
                 return accept;
             }
             reject
@@ -301,7 +304,7 @@ export component Press inherits Rectangle {
         focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y - root.page-scrolled, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
-                root.clicked();
+                if (!event.repeat) { root.clicked(); }
                 return accept;
             }
             reject
@@ -369,7 +372,7 @@ export component Button inherits Rectangle {
         focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
-                root.clicked();
+                if (!event.repeat) { root.clicked(); }
                 return accept;
             }
             reject
@@ -458,6 +461,8 @@ export component ConfirmButton inherits Button {
     // Asked, and about what: asking holds only while it is still about the same thing.
     property <bool> asked: false;
     property <string> asked-about;
+    // Only just asked: the second press of a double click has not read the question.
+    property <bool> just-asked: false;
     property <bool> armed: root.asked && root.asked-about == root.about;
     changed armed => { root.asking(root.armed); }
     changed about => { root.asked = false; }
@@ -465,13 +470,19 @@ export component ConfirmButton inherits Button {
     danger: true;
     accessible-label: root.armed ? root.ask-name : root.name;
     clicked => {
-        if (root.armed) {
-            root.asked = false;
-            root.confirmed();
-        } else {
+        if (!root.armed) {
             root.asked = true;
             root.asked-about = root.about;
+            root.just-asked = true;
+        } else if (!root.just-asked) {
+            root.asked = false;
+            root.confirmed();
         }
+    }
+    Timer {
+        interval: 400ms;
+        running: root.just-asked;
+        triggered => { root.just-asked = false; }
     }
     Timer {
         interval: Waiting.for-second-press;
@@ -610,7 +621,7 @@ export component Toggle inherits Rectangle {
         focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
-                root.toggled(!root.checked);
+                if (!event.repeat) { root.toggled(!root.checked); }
                 return accept;
             }
             reject

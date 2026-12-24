@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -11,6 +11,7 @@ export component Trial inherits Window {
     in property <[SafetyFact]> facts;
     out property <int> pressed;
     out property <int> signed-in;
+    out property <int> removed;
     out property <string> kind;
     in property <bool> by-keys;
     // Another page is shown, without the block that says there is nothing.
@@ -42,6 +43,10 @@ export component Trial inherits Window {
         HorizontalLayout {
             alignment: start;
             InstallCorner { name: "Plex HTPC"; status: "Downloading"; progress: 0.6; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            ConfirmButton { label: "Remove"; ask: "Press again to remove"; confirmed => { root.removed += 1; } }
         }
         if !root.away : EmptyState {
             title: "Nothing here yet";
