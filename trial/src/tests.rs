@@ -59,7 +59,7 @@ fn settle() {
 
 fn arrow(trial: &Trial, way: Way, fresh: bool) {
     trial.global::<Reach>().set_going_round(true);
-    step(trial, way, fresh, told, |trial| trial.global::<Reach>().set_going_round(false));
+    step(trial, way, fresh, true, told, |trial| trial.global::<Reach>().set_going_round(false));
     settle();
 }
 

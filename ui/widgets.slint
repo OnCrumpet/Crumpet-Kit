@@ -185,6 +185,9 @@ export component ChoiceChip inherits Rectangle {
     // A font to draw the words in, where the usual one may lack them (a language's
     // own name, in its own writing). Empty for the usual one.
     in property <string> font-family;
+    // It is chosen or not, and a screen reader says which. Off for one that only does
+    // something ("Search", "New list").
+    in property <bool> choice: true;
     callback clicked;
     forward-focus: fs;
     height: 32px;
@@ -195,7 +198,8 @@ export component ChoiceChip inherits Rectangle {
     border-color: fs.has-focus ? Theme.focus : Theme.edge;
     accessible-role: button;
     accessible-label: text;
-    accessible-item-selected: selected;
+    accessible-item-selectable: root.choice;
+    accessible-item-selected: root.choice && root.selected;
     accessible-action-default => { root.clicked(); }
     animate background { duration: Theme.quick; }
     fs := FocusScope {
@@ -249,6 +253,10 @@ export component Press inherits Rectangle {
     // For what cuts off anything drawn outside it (a picture with rounded corners): the
     // ring goes just inside instead, two-toned so it shows on a picture of any colour.
     in property <bool> ring-inside;
+    // For what stays where it is while the page under it is scrolled (the pages' names
+    // along the top): how far that is. An arrow then takes it to lie above the whole page,
+    // not in the middle of what has gone from sight behind it.
+    in property <length> page-scrolled;
     out property <bool> has-hover: ta.has-hover;
     out property <bool> pressed: ta.pressed;
     out property <bool> has-focus: fs.has-focus;
@@ -281,7 +289,7 @@ export component Press inherits Rectangle {
     fs := FocusScope {
         enabled: root.enabled;
         focus-on-click: false;
-        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y - root.page-scrolled, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 root.clicked();
@@ -786,7 +794,20 @@ export component TextField inherits Rectangle {
     changed has-focus => { if (root.has-focus) { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
     callback accepted(string);
     callback edited(string);
+    // Down (true) or Up was pressed in a single line: see SearchField's.
+    callback leave(bool);
     forward-focus: input;
+    // (A field cannot say when it is come to: see `Reach`.)
+    property <Point> place: root.absolute-position;
+    function here() {
+        Reach.field-x = root.absolute-position.x;
+        Reach.field-y = root.absolute-position.y;
+        Reach.field-width = root.width;
+        Reach.field-height = root.height;
+    }
+    init => { root.here(); }
+    changed place => { root.here(); }
+    changed width => { root.here(); }
     min-height: root.lines ? max(110px, input.preferred-height + 20px) : 40px;
     border-radius: Theme.corner-small;
     background: Theme.bg;
@@ -818,6 +839,13 @@ export component TextField inherits Rectangle {
         accessible-label: root.label;
         accepted => { root.accepted(self.text); }
         edited => { root.edited(self.text); }
+        key-pressed(event) => {
+            if (!root.lines && (event.text == Key.DownArrow || event.text == Key.UpArrow)) {
+                root.leave(event.text == Key.DownArrow);
+                return accept;
+            }
+            reject
+        }
     }
 }
 
