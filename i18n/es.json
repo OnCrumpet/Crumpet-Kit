@@ -1,27 +1,31 @@
 {
+ "A protection": "Una protección",
+ "A risk": "Un riesgo",
+ "Access": "Acceso",
  "Clear search": "Borrar búsqueda",
+ "Download check": "Comprobación de la descarga",
+ "How it is built": "Cómo se compila",
  "Less info": "Menos info",
  "More info": "Más info",
+ "New line": "Nueva línea",
+ "Permissions it asks for": "Permisos que pide",
+ "Publisher": "Editor",
  "Read more": "Leer más",
  "Read more of what it is": "Leer más sobre qué es",
+ "Review process": "Proceso de revisión",
  "Search": "Buscar",
  "Search apps": "Buscar apps",
+ "Sign in to GitHub": "Iniciar sesión en GitHub",
  "Updates": "Actualizaciones",
+ "Working": "Trabajando",
+ "Worth knowing": "Conviene saberlo",
+ "Write it on your phone": "Escríbelo en tu teléfono",
  "delete": "borrar",
  "done": "listo",
  "enter": "intro",
  "search": "buscar",
  "shift": "mayús",
  "space": "espacio",
- "A protection": "Una protección",
- "A risk": "Un riesgo",
- "Worth knowing": "Conviene saberlo",
- "Access": "Acceso",
- "Download check": "Comprobación de la descarga",
- "How it is built": "Cómo se compila",
- "Permissions it asks for": "Permisos que pide",
- "Publisher": "Editor",
- "Review process": "Proceso de revisión",
  "{n} protection": [
   "{n} protección",
   "{n} protecciones"
@@ -37,9 +41,5 @@
  "{n} to know": [
   "{n} a saber",
   "{n} a saber"
- ],
- "Working": "Trabajando",
- "New line": "Nueva línea",
- "Write it on your phone": "Escríbelo en tu teléfono",
- "Sign in to GitHub": "Iniciar sesión en GitHub"
+ ]
 }
