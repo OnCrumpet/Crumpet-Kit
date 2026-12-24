@@ -66,9 +66,29 @@ fn wide(kind: Kind, label: &str, span: usize) -> Key {
     Key { kind, label: label.to_string(), span }
 }
 
+/// The letters a language writes beside the plain ones, for a row of their own over
+/// them; "" for one that has none, or an alphabet of its own (not on this keyboard yet:
+/// a phone or a real keyboard types it). At most a row's twelve: French keeps those it
+/// uses most, and œ and ÿ are typed as they are where a keyboard lacks them.
+pub fn letters_of(language: &str) -> &'static str {
+    match language {
+        "de" => "äöüß",
+        "es" => "áéíóúüñ",
+        "fr" => "éèêëàâçîïôùû",
+        "it" => "àèéìòù",
+        "pt" => "áâãàçéêíóôõú",
+        _ => "",
+    }
+}
+
 /// The keys of a face. `lines`: what is typed may have several lines, so there is a
 /// key for a new one. `phone`: a last row offers typing on a phone instead.
 pub fn rows(face: Face, lines: bool, phone: bool) -> Vec<Vec<Key>> {
+    rows_with("", face, lines, phone)
+}
+
+/// The same, with a language's own letters (see [`letters_of`]) in a row over the others.
+pub fn rows_with(letters: &str, face: Face, lines: bool, phone: bool) -> Vec<Vec<Key>> {
     // The row under the letters: the way to the other face, space, and the end.
     let last = |other: Key, delete: bool| {
         let taken = other.span + if delete { 4 } else { 0 } + if lines { 5 } else { 0 } + 6;
@@ -97,7 +117,16 @@ pub fn rows(face: Face, lines: bool, phone: bool) -> Vec<Vec<Key>> {
         third.extend(c("zxcvbnm"));
         third.extend(chars(",."));
         third.push(wide(Kind::Delete, "delete", 3));
-        vec![c("qwertyuiop"), c("asdfghjkl"), third, last(wide(Kind::Symbols, "123", 3), false)]
+        let mut rows = vec![c("qwertyuiop"), c("asdfghjkl"), third, last(wide(Kind::Symbols, "123", 3), false)];
+        if !letters.is_empty() {
+            // (Letter by letter: a capital ß is two letters, and stays as it is.)
+            let own = letters.chars().map(|c| match c.to_uppercase().collect::<Vec<_>>()[..] {
+                [large] if shift => large,
+                _ => c,
+            });
+            rows.insert(0, chars(&own.collect::<String>()));
+        }
+        rows
     };
     if phone {
         rows.push(vec![wide(Kind::Phone, "Write it on your phone", 10)]);
@@ -129,11 +158,20 @@ pub struct Model {
     pub lines: bool,
     /// A phone may type it instead (see [`rows`]).
     pub phone: bool,
+    /// The language's own letters (see [`letters_of`]).
+    pub letters: &'static str,
 }
 
 impl Model {
+    /// The keyboard as it comes up for somebody who writes this language: the highlight
+    /// on the q, with the language's own letters one press up from it.
+    pub fn in_language(language: &str) -> Model {
+        let letters = letters_of(language);
+        Model { letters, row: usize::from(!letters.is_empty()), ..Model::default() }
+    }
+
     pub fn rows(&self) -> Vec<Vec<Key>> {
-        rows(self.face, self.lines, self.phone)
+        rows_with(self.letters, self.face, self.lines, self.phone)
     }
 
     pub fn key(&self) -> Key {
@@ -252,6 +290,28 @@ mod tests {
         assert_eq!(k.key().kind, Kind::Delete, "delete ends the last row of letters");
         assert!(k.step(Dir::Left));
         assert_eq!(k.key().label, ".");
+    }
+
+    #[test]
+    fn a_languages_own_letters_are_a_row_over_the_others() {
+        for language in ["de", "es", "fr", "it", "pt"] {
+            let mut k = Model::in_language(language);
+            assert_eq!(k.key().label, "q", "{language}: it begins where it always does");
+            assert_eq!(k.rows().len(), rows(Face::Symbols, false, false).len(), "no higher than the signs");
+            assert!(k.rows()[0].iter().map(|key| key.span).sum::<usize>() <= COLUMNS, "{language}");
+            assert!(k.step(Dir::Up) && !k.step(Dir::Up));
+            assert!(k.step(Dir::Down), "{language}");
+        }
+        let mut k = Model::in_language("de");
+        let own = |k: &Model| k.rows()[0].iter().map(|key| key.label.clone()).collect::<String>();
+        assert_eq!(own(&k), "äöüß");
+        k.point_to(Kind::Shift);
+        assert!(k.switch_face());
+        assert_eq!(own(&k), "ÄÖÜß");
+        assert_eq!(k.key().kind, Kind::Shift, "the highlight stays on it");
+        for language in ["en", "zh", "ru"] {
+            assert_eq!(Model::in_language(language), Model::default());
+        }
     }
 
     #[test]
