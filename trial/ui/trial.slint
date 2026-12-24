@@ -1,6 +1,6 @@
-import { Theme, Sounds, Button, ChoiceChip, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Theme, Sounds, Reach, Button, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
 
-export { Theme, Sounds }
+export { Theme, Sounds, Reach }
 
 // One of each shared part, in a window of an app that knows nothing else of them.
 export component Trial inherits Window {
@@ -11,6 +11,7 @@ export component Trial inherits Window {
     in property <[SafetyFact]> facts;
     out property <int> pressed;
     out property <int> signed-in;
+    out property <string> kind;
     VerticalLayout {
         padding: 24px;
         spacing: 16px;
@@ -22,6 +23,10 @@ export component Trial inherits Window {
             Button { text: "Not now"; }
             Chip { text: "Sandboxed"; }
             ChoiceChip { text: "Games"; selected: true; }
+        }
+        // More kinds than fit beside each other.
+        ChipRow {
+            for kind in ["Action", "Adventure", "Arcade and platform", "Puzzle and word", "Board and card", "Role-playing", "Shooter", "Strategy", "Simulation", "Racing", "Sports"] : ChoiceChip { text: kind; clicked => { root.kind = kind; } }
         }
         SearchField { }
         ProgressBar { value: 0.4; height: 6px; }

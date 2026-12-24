@@ -1,5 +1,7 @@
-use crate::{Sounds, Theme, Trial};
+use crate::{Reach, Sounds, Theme, Trial};
+use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
+use slint::platform::{Key, WindowEvent};
 use slint::ComponentHandle;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -32,4 +34,76 @@ fn an_app_and_the_shared_parts_reach_each_other() {
     // say; that a sound asked for reaches the app is what is looked at here.]
     trial.global::<Sounds>().invoke_play(3);
     assert_eq!(heard.borrow().last(), Some(&3));
+}
+
+fn told(trial: &Trial) -> Told {
+    let reach = trial.global::<Reach>();
+    Told {
+        tick: reach.get_tick(),
+        place: Place { x: reach.get_x(), y: reach.get_y(), width: reach.get_width(), height: reach.get_height() },
+        field: Place {
+            x: reach.get_field_x(),
+            y: reach.get_field_y(),
+            width: reach.get_field_width(),
+            height: reach.get_field_height(),
+        },
+    }
+}
+
+fn settle() {
+    for _ in 0..5 {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    }
+}
+
+fn arrow(trial: &Trial, way: Way, fresh: bool) {
+    trial.global::<Reach>().set_going_round(true);
+    step(trial, way, fresh, told, |trial| trial.global::<Reach>().set_going_round(false));
+    settle();
+}
+
+fn enter(trial: &Trial) {
+    let text: slint::SharedString = Key::Return.into();
+    trial.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    trial.window().dispatch_event(WindowEvent::KeyReleased { text });
+    settle();
+}
+
+/// A row of chips wider than the window slides to the one the keyboard is on, and an arrow
+/// goes from each to the next all the same, there and back.
+#[test]
+fn arrows_go_along_a_row_of_chips_that_slides() {
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    trial.window().set_size(slint::LogicalSize::new(390.0, 720.0));
+    trial.show().unwrap();
+    settle();
+    arrow(&trial, Way::Down, true);
+    arrow(&trial, Way::Down, false);
+    let mut came = Vec::new();
+    for way in [Way::Right, Way::Left] {
+        for _ in 0..11 {
+            enter(&trial);
+            let kind = trial.get_kind().to_string();
+            if came.last() != Some(&kind) {
+                came.push(kind);
+            }
+            arrow(&trial, way, false);
+        }
+    }
+    let there = [
+        "Action",
+        "Adventure",
+        "Arcade and platform",
+        "Puzzle and word",
+        "Board and card",
+        "Role-playing",
+        "Shooter",
+        "Strategy",
+        "Simulation",
+        "Racing",
+        "Sports",
+    ];
+    let back = there.iter().rev().skip(1);
+    assert_eq!(came, there.iter().chain(back).copied().collect::<Vec<_>>());
 }

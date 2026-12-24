@@ -50,6 +50,10 @@ export global Reach {
     out property <length> y;
     out property <length> width;
     out property <length> height;
+    // While an arrow goes round every control to see where each is (src/around.rs), nothing
+    // may slide or scroll to those it passes: the app sets this before, and takes it off
+    // once the arrow has come to one.
+    in-out property <bool> going-round;
     // Where the page's field to type in is, which cannot say when it is come to.
     in-out property <length> field-x;
     in-out property <length> field-y;
@@ -596,6 +600,7 @@ export component ChipRow inherits Rectangle {
     in property <length> inset-bottom;
     row := Flickable {
         content-width: max(self.width, chips.preferred-width);
+        animate content-x { duration: 0ms; }
         chips := HorizontalLayout {
             padding-left: root.inset-left;
             padding-right: root.inset-right;
@@ -605,9 +610,22 @@ export component ChipRow inherits Rectangle {
             @children
         }
     }
-    // The chip the keyboard is on slides into view.
-    property <int> reached: Reach.tick;
+    // The chip the keyboard is on slides into view: the one an arrow came to, not those it
+    // went by. (Slint begins to slide to each of these by itself. That is put back, and the
+    // animation of no length takes the place of Slint's own, which a plain change does not.)
+    property <length> held;
+    property <bool> been-round;
+    property <int> reached: Reach.going-round ? -1 : Reach.tick;
     changed reached => {
+        if (Reach.going-round) {
+            root.held = row.content-x;
+            root.been-round = true;
+            return;
+        }
+        if (root.been-round) {
+            root.been-round = false;
+            row.content-x = root.held;
+        }
         if (Reach.y >= root.absolute-position.y - 1px && Reach.y < root.absolute-position.y + root.height) {
             if (Reach.x < root.absolute-position.x + 40px) {
                 row.content-x = min(0px, row.content-x + root.absolute-position.x + 40px - Reach.x);
