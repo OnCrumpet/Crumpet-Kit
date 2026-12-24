@@ -786,6 +786,7 @@ name = "crumpet-kit"
 version = "0.2.0"
 dependencies = [
  "gilrs",
+ "jni",
  "rodio",
  "serde_json",
  "slint",

@@ -96,9 +96,9 @@ impl Player {
     }
 }
 
-/// Plays the sounds through Android's own player, which the app reaches (it holds the
-/// way into Android's Java side), from a thread of its own so that a press never waits on it. On a TV they are on from the
-/// start, quietly; on a phone they wait to be switched on.
+/// Plays the sounds through Android's own player, from a thread of its own so that a press
+/// never waits on it. Whether they are on is the app's to say: in Crumpet Market they are
+/// from the start on a TV, and on a phone they wait to be switched on.
 #[cfg(target_os = "android")]
 pub struct Player {
     send: std::sync::mpsc::Sender<Sound>,
@@ -106,13 +106,15 @@ pub struct Player {
 
 #[cfg(target_os = "android")]
 impl Player {
-    /// `through` plays one sound: which it is, its samples, and how many a second.
-    pub fn start(through: fn(i32, &[i16], i32)) -> Player {
+    /// `vm` is the Java machine the app runs in, from the `AndroidApp` it was started with:
+    /// `unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }`.
+    pub fn start(vm: jni::JavaVM) -> Player {
         let (send, heard) = std::sync::mpsc::channel::<Sound>();
         let _ = std::thread::Builder::new().name("sounds".into()).spawn(move || {
+            let mut tracks = android::Tracks::default();
             while let Ok(sound) = heard.recv() {
-                let pcm: Vec<i16> = samples(sound).iter().map(|s| (s * i16::MAX as f32) as i16).collect();
-                through(sound as i32, &pcm, RATE as i32);
+                // No sound device, or one that is busy: no sound, and nothing else changes.
+                let _ = vm.attach_current_thread(|env| tracks.play(env, sound));
             }
         });
         Player { send }
@@ -120,6 +122,96 @@ impl Player {
 
     pub fn play(&self, sound: Sound) {
         let _ = self.send.send(sound);
+    }
+}
+
+/// Each sound is a few hundredths of a second, made once and kept in a track of its own
+/// that is played again from the start each time. This is Android's player for short
+/// sounds on every version the apps run on (the native one, AAudio, begins only at
+/// Android 8). Played as interface sounds: they follow the device's volume and its mute,
+/// and stop for nothing else.
+///
+/// [Crumpet Market plays them in the same way through a Java class of its own, which was
+/// run on Google TV and Android TV images. This does it without one, so that an app need
+/// not carry any Java, and has been compiled but not run on Android.]
+#[cfg(target_os = "android")]
+mod android {
+    use super::{samples, Sound, RATE};
+    use jni::objects::{JObject, JValue};
+    use jni::refs::Global;
+    use jni::{jni_sig, jni_str, Env};
+
+    // What Android calls these, in AudioAttributes, AudioFormat and AudioTrack.
+    const USAGE_ASSISTANCE_SONIFICATION: i32 = 13;
+    const CONTENT_TYPE_SONIFICATION: i32 = 4;
+    const ENCODING_PCM_16BIT: i32 = 2;
+    const CHANNEL_OUT_MONO: i32 = 4;
+    const MODE_STATIC: i32 = 0;
+    const SESSION_OF_ITS_OWN: i32 = 0;
+
+    /// The tracks made so far, by the number of the sound.
+    #[derive(Default)]
+    pub struct Tracks([Option<Global<JObject<'static>>>; 4]);
+
+    impl Tracks {
+        pub fn play(&mut self, env: &mut Env, sound: Sound) -> jni::errors::Result<()> {
+            let kept = &mut self.0[sound as usize];
+            let track = match kept {
+                Some(track) => {
+                    // From the start again, cutting off the last one if it is still going.
+                    env.call_method(&*track, jni_str!("stop"), jni_sig!("()V"), &[])?;
+                    env.call_method(&*track, jni_str!("reloadStaticData"), jni_sig!("()I"), &[])?;
+                    track
+                }
+                None => match made(env, sound)? {
+                    Some(track) => kept.insert(track),
+                    None => return Ok(()),
+                },
+            };
+            env.call_method(&*track, jni_str!("play"), jni_sig!("()V"), &[])?;
+            Ok(())
+        }
+    }
+
+    /// A track with the sound in it, or none where Android would not take it.
+    fn made(env: &mut Env, sound: Sound) -> jni::errors::Result<Option<Global<JObject<'static>>>> {
+        let pcm: Vec<i16> = samples(sound).iter().map(|s| (s * i16::MAX as f32) as i16).collect();
+
+        let builder = env.new_object(jni_str!("android/media/AudioAttributes$Builder"), jni_sig!("()V"), &[])?;
+        let returns = jni_sig!("(I)Landroid/media/AudioAttributes$Builder;");
+        env.call_method(&builder, jni_str!("setUsage"), &returns, &[JValue::Int(USAGE_ASSISTANCE_SONIFICATION)])?;
+        env.call_method(&builder, jni_str!("setContentType"), &returns, &[JValue::Int(CONTENT_TYPE_SONIFICATION)])?;
+        let attributes =
+            env.call_method(&builder, jni_str!("build"), jni_sig!("()Landroid/media/AudioAttributes;"), &[])?.l()?;
+
+        let builder = env.new_object(jni_str!("android/media/AudioFormat$Builder"), jni_sig!("()V"), &[])?;
+        let returns = jni_sig!("(I)Landroid/media/AudioFormat$Builder;");
+        env.call_method(&builder, jni_str!("setEncoding"), &returns, &[JValue::Int(ENCODING_PCM_16BIT)])?;
+        env.call_method(&builder, jni_str!("setSampleRate"), &returns, &[JValue::Int(RATE as i32)])?;
+        env.call_method(&builder, jni_str!("setChannelMask"), &returns, &[JValue::Int(CHANNEL_OUT_MONO)])?;
+        let format =
+            env.call_method(&builder, jni_str!("build"), jni_sig!("()Landroid/media/AudioFormat;"), &[])?.l()?;
+
+        let track = env.new_object(
+            jni_str!("android/media/AudioTrack"),
+            jni_sig!("(Landroid/media/AudioAttributes;Landroid/media/AudioFormat;III)V"),
+            &[
+                JValue::Object(&attributes),
+                JValue::Object(&format),
+                JValue::Int(pcm.len() as i32 * 2),
+                JValue::Int(MODE_STATIC),
+                JValue::Int(SESSION_OF_ITS_OWN),
+            ],
+        )?;
+        let array = env.new_short_array(pcm.len())?;
+        array.set_region(env, 0, &pcm)?;
+        let whole = [JValue::Object(&array), JValue::Int(0), JValue::Int(pcm.len() as i32)];
+        let written = env.call_method(&track, jni_str!("write"), jni_sig!("([SII)I"), &whole)?.i()?;
+        if written != pcm.len() as i32 {
+            env.call_method(&track, jni_str!("release"), jni_sig!("()V"), &[])?;
+            return Ok(None);
+        }
+        Ok(Some(env.new_global_ref(track)?))
     }
 }
 

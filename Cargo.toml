@@ -34,6 +34,11 @@ rodio = { version = "0.23", default-features = false, features = ["playback"] }
 # Reading a game controller, so that an app can be driven from one (src/gamepad.rs).
 gilrs = "0.11"
 
+[target.'cfg(target_os = "android")'.dependencies]
+# Android's own player for short sounds is reached through Java. The app hands over the
+# virtual machine as this crate has it, so an app uses the same 0.22 as here.
+jni = "0.22"
+
 [build-dependencies]
 slint-build = { version = "=1.19.0", features = ["experimental-module-builds"] }
 
