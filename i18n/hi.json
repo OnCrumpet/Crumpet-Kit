@@ -1,27 +1,31 @@
 {
+ "A protection": "एक सुरक्षा",
+ "A risk": "एक जोखिम",
+ "Access": "पहुँच",
  "Clear search": "खोज साफ़ करें",
+ "Download check": "डाउनलोड की जाँच",
+ "How it is built": "यह कैसे बनता है",
  "Less info": "कम जानकारी",
  "More info": "और जानकारी",
+ "New line": "नई पंक्ति",
+ "Permissions it asks for": "यह जो अनुमतियाँ माँगता है",
+ "Publisher": "प्रकाशक",
  "Read more": "और पढ़ें",
  "Read more of what it is": "यह क्या है, इसके बारे में और पढ़ें",
+ "Review process": "समीक्षा प्रक्रिया",
  "Search": "खोजें",
  "Search apps": "ऐप खोजें",
+ "Sign in to GitHub": "GitHub में साइन इन करें",
  "Updates": "अपडेट",
+ "Working": "काम चल रहा है",
+ "Worth knowing": "जानने लायक",
+ "Write it on your phone": "अपने फ़ोन पर लिखें",
  "delete": "मिटाएँ",
  "done": "हो गया",
  "enter": "एंटर",
  "search": "खोजें",
  "shift": "शिफ़्ट",
  "space": "स्पेस",
- "A protection": "एक सुरक्षा",
- "A risk": "एक जोखिम",
- "Worth knowing": "जानने लायक",
- "Access": "पहुँच",
- "Download check": "डाउनलोड की जाँच",
- "How it is built": "यह कैसे बनता है",
- "Permissions it asks for": "यह जो अनुमतियाँ माँगता है",
- "Publisher": "प्रकाशक",
- "Review process": "समीक्षा प्रक्रिया",
  "{n} protection": [
   "{n} सुरक्षा",
   "{n} सुरक्षाएँ"
@@ -37,9 +41,5 @@
  "{n} to know": [
   "{n} जानने योग्य",
   "{n} जानने योग्य"
- ],
- "Working": "काम चल रहा है",
- "New line": "नई पंक्ति",
- "Write it on your phone": "अपने फ़ोन पर लिखें",
- "Sign in to GitHub": "GitHub में साइन इन करें"
+ ]
 }

@@ -189,8 +189,9 @@ def gather(root, i18n, slint, messages, counted, package=None, uses=None):
         if missing or stale:
             problems.append(f"{code}: {len(missing)} not translated, {len(stale)} no longer used")
             problems += [f"    {text!r}" for text in (missing + stale)[:10]]
-        if not os.path.exists(path):
-            wanted[path] = "{}\n"
+        # In order of the English, whatever order it was written in: with each new text put
+        # at the end, any two changes that added one were in conflict in every language.
+        wanted[path] = json.dumps(dict(sorted(translations.items())), ensure_ascii=False, indent=1) + "\n"
         if package:
             wanted[os.path.join(i18n, "po", code, "LC_MESSAGES", package + ".po")] = po_for(code, {**known, **translations}, interface)
     changed = []
