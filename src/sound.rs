@@ -133,7 +133,8 @@ impl Player {
 ///
 /// [Crumpet Market plays them in the same way through a Java class of its own, which was
 /// run on Google TV and Android TV images. This does it without one, so that an app need
-/// not carry any Java, and has been compiled but not run on Android.]
+/// not carry any Java. It was run on an emulated Android 10, which says it played them to
+/// their end; nobody has heard them yet.]
 #[cfg(target_os = "android")]
 mod android {
     use super::{samples, Sound, RATE};
