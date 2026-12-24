@@ -42,6 +42,15 @@ export global Sounds {
     callback play(int);
 }
 
+// The system's own on-screen keyboard, where a text field has to ask for it itself (Ubuntu
+// Touch). The app says so with `asked-for`, and answers `typing`.
+export global SystemKeyboard {
+    in-out property <bool> asked-for;
+    // A field has the focus: `first` when it has just come to it, then again and again for
+    // as long as it stays. False: the person put the keyboard away, and the field lets go.
+    callback typing(first: bool, secret: bool, lines: bool) -> bool;
+}
+
 // Where in the window the control is that the keyboard has just come to. A page that
 // scrolls watches `tick`, and brings it into view with some room around it.
 export global Reach {
@@ -802,7 +811,23 @@ export component TextField inherits Rectangle {
     // Several lines (a review), not one.
     in property <bool> lines;
     out property <bool> has-focus: input.has-focus;
-    changed has-focus => { if (root.has-focus) { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
+    changed has-focus => {
+        if (root.has-focus) {
+            Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height);
+            if (SystemKeyboard.asked-for) {
+                SystemKeyboard.typing(true, root.secret, root.lines);
+            }
+        }
+    }
+    Timer {
+        interval: 400ms;
+        running: SystemKeyboard.asked-for && input.has-focus;
+        triggered => {
+            if (!SystemKeyboard.typing(false, root.secret, root.lines)) {
+                input.clear-focus();
+            }
+        }
+    }
     callback accepted(string);
     callback edited(string);
     // Down (true) or Up was pressed in a single line: see SearchField's.
@@ -864,7 +889,23 @@ export component SearchField inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <string> placeholder: @tr("Search apps");
     out property <bool> has-focus: input.has-focus;
-    changed has-focus => { if (root.has-focus) { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); } }
+    changed has-focus => {
+        if (root.has-focus) {
+            Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height);
+            if (SystemKeyboard.asked-for) {
+                SystemKeyboard.typing(true, false, false);
+            }
+        }
+    }
+    Timer {
+        interval: 400ms;
+        running: SystemKeyboard.asked-for && input.has-focus;
+        triggered => {
+            if (!SystemKeyboard.typing(false, false, false)) {
+                input.clear-focus();
+            }
+        }
+    }
     callback accepted(string);
     callback edited(string);
     // Down (true) or Up was pressed: one line of text has no use for them, and would keep

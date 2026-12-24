@@ -1,6 +1,6 @@
-import { Whole, AppIcon, Theme, Sounds, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
 
-export { Theme, Sounds, Reach }
+export { Theme, Sounds, SystemKeyboard, Reach }
 
 // One of each shared part, in a window of an app that knows nothing else of them.
 export component Trial inherits Window {
@@ -19,6 +19,7 @@ export component Trial inherits Window {
     out property <int> found;
     in-out property <string> words;
     out property <string> asked: "nothing yet";
+    out property <bool> searching: search.has-focus;
     VerticalLayout {
         padding: 24px;
         spacing: 16px;
@@ -35,7 +36,7 @@ export component Trial inherits Window {
         ChipRow {
             for kind in ["Action", "Adventure", "Arcade and platform", "Puzzle and word", "Board and card", "Role-playing", "Shooter", "Strategy", "Simulation", "Racing", "Sports"] : ChoiceChip { text: kind; clicked => { root.kind = kind; } }
         }
-        SearchField { text <=> root.words; edited(words) => { root.asked = words; } }
+        search := SearchField { text <=> root.words; edited(words) => { root.asked = words; } }
         ProgressBar { value: 0.4; height: 6px; }
         LimitBanner { title: "GitHub asks for a pause"; note: "Until 14:05."; signin: true; sign-in => { root.signed-in += 1; } }
         SafetyRows { facts: root.facts; }

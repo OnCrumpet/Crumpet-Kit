@@ -1,4 +1,4 @@
-use crate::{Pictures, Reach, Sounds, Theme, Trial};
+use crate::{Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -107,6 +107,53 @@ fn arrows_go_along_a_row_of_chips_that_slides() {
     ];
     let back = there.iter().rev().skip(1);
     assert_eq!(came, there.iter().chain(back).copied().collect::<Vec<_>>());
+}
+
+/// Where the app says that a text field has to ask for the system's keyboard, a field asks
+/// as it is come to and goes on asking, until the person puts the keyboard away. Elsewhere
+/// it says nothing.
+#[test]
+fn a_field_asks_for_the_systems_keyboard_where_it_has_to() {
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    trial.show().unwrap();
+    settle();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let there = Rc::new(std::cell::Cell::new(true));
+    let keyboard = trial.global::<SystemKeyboard>();
+    keyboard.on_typing({
+        let (heard, there) = (heard.clone(), there.clone());
+        move |first, secret, lines| {
+            heard.borrow_mut().push((first, secret, lines));
+            there.get()
+        }
+    });
+    let come_to_it = || {
+        let field = ElementHandle::find_by_accessible_label(&trial, "Search").next().expect("a search field");
+        let (at, size) = (field.absolute_position(), field.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let button = slint::platform::PointerEventButton::Left;
+        trial.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        trial.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        settle();
+    };
+    come_to_it();
+    settle();
+    assert!(trial.get_searching() && heard.borrow().is_empty(), "nobody asked it to");
+    keyboard.set_asked_for(true);
+    settle();
+    assert!(heard.borrow().contains(&(false, false, false)), "one that already has the focus says so");
+    there.set(false);
+    settle();
+    assert!(!trial.get_searching(), "the keyboard was put away");
+    heard.borrow_mut().clear();
+    settle();
+    assert!(heard.borrow().is_empty());
+    there.set(true);
+    come_to_it();
+    settle();
+    assert_eq!(heard.borrow()[..2], [(true, false, false), (false, false, false)]);
+    assert!(trial.get_searching());
 }
 
 /// A screen reader presses a control by its action, not by the place it is drawn at: one
