@@ -122,3 +122,25 @@ fn a_screen_reader_can_clear_the_search() {
     assert_eq!(trial.get_asked(), "", "the app hears of it");
     assert!(clear().is_none());
 }
+
+/// On a TV where nothing is installed, the first OK presses the one button there is; with a
+/// pointer or a finger the keyboard stays where it was.
+#[test]
+fn the_button_of_an_empty_page_has_the_keyboard_when_got_about_by_keys() {
+    i_slint_backend_testing::init_no_event_loop();
+    for by_keys in [true, false] {
+        let trial = Trial::new().unwrap();
+        trial.set_by_keys(by_keys);
+        trial.set_away(true);
+        trial.show().unwrap();
+        settle();
+        enter(&trial);
+        assert_eq!(trial.get_found(), 0);
+        trial.set_away(false);
+        settle();
+        // (A window makes what is behind an `if` when it is next looked through.)
+        assert!(ElementHandle::find_by_accessible_label(&trial, "Find something").next().is_some());
+        enter(&trial);
+        assert_eq!(trial.get_found(), i32::from(by_keys), "by keys: {by_keys}");
+    }
+}

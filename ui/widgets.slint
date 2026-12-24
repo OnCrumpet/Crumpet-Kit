@@ -888,6 +888,10 @@ export component EmptyState inherits VerticalLayout {
     in property <string> body;
     in property <string> action;
     in property <bool> error;
+    // Whether its button has the keyboard as it comes: for an app got about by a remote or
+    // keys, where this is all there is on the page. (Not while the person types the words
+    // that found nothing: it would take the keyboard from the field.)
+    in property <bool> by-keys;
     callback acted;
     alignment: center;
     spacing: 10px;
@@ -906,7 +910,12 @@ export component EmptyState inherits VerticalLayout {
     if action != "" : HorizontalLayout {
         alignment: center;
         padding-top: 6px;
-        Button { text: action; primary: false; clicked => { root.acted(); } }
+        Button {
+            text: action;
+            primary: false;
+            init => { if (root.by-keys) { self.focus(); } }
+            clicked => { root.acted(); }
+        }
     }
 }
 

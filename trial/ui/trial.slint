@@ -12,6 +12,10 @@ export component Trial inherits Window {
     out property <int> pressed;
     out property <int> signed-in;
     out property <string> kind;
+    in property <bool> by-keys;
+    // Another page is shown, without the block that says there is nothing.
+    in property <bool> away;
+    out property <int> found;
     in-out property <string> words;
     out property <string> asked: "nothing yet";
     VerticalLayout {
@@ -38,6 +42,11 @@ export component Trial inherits Window {
             alignment: start;
             InstallCorner { name: "Plex HTPC"; status: "Downloading"; progress: 0.6; }
         }
-        EmptyState { title: "Nothing here yet"; }
+        if !root.away : EmptyState {
+            title: "Nothing here yet";
+            action: "Find something";
+            by-keys: root.by-keys;
+            acted => { root.found += 1; }
+        }
     }
 }
