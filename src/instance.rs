@@ -12,9 +12,11 @@
 //!
 //! (Crumpet Market has had this from its beginnings, in a file of its own.)
 
+use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver};
 use std::time::Duration;
 
 /// The longest message that is passed on.
@@ -60,7 +62,7 @@ fn secret_word() -> String {
 fn write_note(note: &Path, text: &str) -> std::io::Result<()> {
     // (Made anew: one that others may read, or a link to somewhere else, is not kept.)
     let _ = std::fs::remove_file(note);
-    let mut options = std::fs::OpenOptions::new();
+    let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
@@ -72,10 +74,22 @@ pub fn note(cache: &Path, app: &str) -> PathBuf {
     cache.join(format!("{app}.instance"))
 }
 
+/// One start's turn at the note: a lock on a file beside it, until this is dropped or the
+/// program ends. Where no lock can be had, it goes on as if it were alone.
+fn turn(note: &Path) -> Option<File> {
+    let beside = note.with_extension("instance.lock");
+    let file = OpenOptions::new().create(true).truncate(false).write(true).open(beside).ok()?;
+    file.lock().ok().map(|()| file)
+}
+
 /// Tell the running `app` ("crumpet-games") this message, or become the running one.
-/// `cache` is a folder of the person's own.
+/// `cache` is a folder of the person's own. Whoever is first calls [`listen`] straight
+/// away.
 pub fn claim(cache: &Path, app: &str, message: &str) -> Claim {
     let note = note(cache, app);
+    let _ = std::fs::create_dir_all(cache);
+    // (Two started in the same moment would both find no note, and both stay.)
+    let _turn = turn(&note);
     // "port word"
     let said = std::fs::read_to_string(&note).unwrap_or_default();
     let mut parts = said.split_whitespace();
@@ -89,7 +103,6 @@ pub fn claim(cache: &Path, app: &str, message: &str) -> Claim {
     let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else { return Claim::First(None) };
     let word = secret_word();
     if let Ok(address) = listener.local_addr() {
-        let _ = std::fs::create_dir_all(cache);
         let _ = write_note(&note, &format!("{} {word}", address.port()));
     }
     Claim::First(Some(Listening { listener, app: app.to_string(), word }))
@@ -109,9 +122,13 @@ fn tell(port: u16, app: &str, word: &str, message: &str) -> bool {
     answer.trim_end() == heard_it(app)
 }
 
-/// Hear what later starts say, for as long as the program runs.
-pub fn listen(listening: Listening, heard: impl Fn(String) + Send + 'static) {
+/// Hear what later starts say, for as long as the program runs. To be called straight after
+/// [`claim`], before the window is made: a window can take longer than a later start waits
+/// for its answer, and that one would then stay too. What is said meanwhile waits in what
+/// this gives back.
+pub fn listen(listening: Listening) -> Receiver<String> {
     let Listening { listener, app, word } = listening;
+    let (said, heard) = channel();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
             let _ = stream.set_read_timeout(Some(Duration::from_millis(1500)));
@@ -126,16 +143,44 @@ pub fn listen(listening: Listening, heard: impl Fn(String) + Send + 'static) {
             // gets no answer.
             let Some(message) = line.trim_end_matches(['\r', '\n']).strip_prefix(&hello(&app, &word)) else { continue };
             if (&stream).write_all(format!("{}\n", heard_it(&app)).as_bytes()).is_ok() {
-                heard(message.to_string());
+                let _ = said.send(message.to_string());
             }
         }
     });
+    heard
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::mpsc;
+
+    /// As when an icon is pressed twice: they all start before any has a window.
+    #[test]
+    fn of_several_started_in_the_same_moment_one_stays_and_hears_the_others() {
+        const APP: &str = "crumpet-trial";
+        const MANY: usize = 6;
+        let cache = std::env::temp_dir().join(format!("crumpet-kit-at-once-{}", std::process::id()));
+        for _ in 0..5 {
+            let _ = std::fs::remove_dir_all(&cache);
+            let together = std::sync::Barrier::new(MANY);
+            let start = || {
+                together.wait();
+                match claim(&cache, APP, "library") {
+                    Claim::First(listening) => Some(listen(listening.unwrap())),
+                    Claim::Second => None,
+                }
+            };
+            let stayed: Vec<_> = std::thread::scope(|scope| {
+                let all: Vec<_> = (0..MANY).map(|_| scope.spawn(start)).collect();
+                all.into_iter().filter_map(|one| one.join().unwrap()).collect()
+            });
+            assert_eq!(stayed.len(), 1);
+            for _ in 1..MANY {
+                assert_eq!(stayed[0].recv_timeout(Duration::from_secs(5)).unwrap(), "library");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&cache);
+    }
 
     #[test]
     fn a_second_start_tells_the_first_and_leaves() {
@@ -143,8 +188,8 @@ mod tests {
         let cache = std::env::temp_dir().join(format!("crumpet-kit-instance-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&cache);
         let Claim::First(Some(listening)) = claim(&cache, APP, "") else { panic!("nothing was running") };
-        let (said, heard) = mpsc::channel();
-        listen(listening, move |message| said.send(message).unwrap());
+        // (Asked for only later, as by an app whose window is still being made.)
+        let heard = listen(listening);
         let next = || heard.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(matches!(claim(&cache, APP, "store:schön\u{7}"), Claim::Second));
         assert_eq!(next(), "store:schön");
