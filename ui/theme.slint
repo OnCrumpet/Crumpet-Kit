@@ -1,6 +1,20 @@
 // Colours shared by all three interfaces, in a light and a dark variant.
 import { Palette } from "std-widgets.slint";
 
+// The colours a person's own theme gives for one brightness: what `bg` to `on-accent`
+// are below. (Whoever sets them has checked that they can be read.)
+export struct ThemeColours {
+    page: color,
+    card: color,
+    raised: color,
+    line: color,
+    outline: color,
+    text: color,
+    quiet-text: color,
+    accent: color,
+    on-accent: color,
+}
+
 export global Theme {
     // 0 follow the system, 1 light, 2 dark
     in property <int> mode: 0;
@@ -26,14 +40,23 @@ export global Theme {
     out property <duration> glide: reduce-motion ? 0ms : 100ms;
     out property <duration> slow: reduce-motion ? 0ms : 380ms;
     out property <bool> dark: mode == 2 || (mode == 0 && Palette.color-scheme == ColorScheme.dark);
+    // A theme the person chose: its colours in place of the ones below, for light pages,
+    // dark ones or both. The colours that carry a meaning (good, careful, wrong, the ring
+    // of focus, each source's own) stay as they are.
+    in property <bool> themed-light: false;
+    in property <bool> themed-dark: false;
+    in property <ThemeColours> light-colours;
+    in property <ThemeColours> dark-colours;
+    property <bool> themed: dark ? themed-dark : themed-light;
+    property <ThemeColours> own: dark ? dark-colours : light-colours;
     // Pressed with a finger (the phone layout): whatever can be pressed takes presses
     // over at least 44 px, however small it is drawn, as phone makers ask.
     in property <bool> touch: false;
     out property <length> hit: touch ? 44px : 0px;
 
-    out property <color> bg: jam ? (dark ? #141012 : #faf6f6) : dark ? #0e1014 : #f4f5f8;
-    out property <color> surface: jam ? (dark ? #1e181a : #ffffff) : dark ? #161920 : #ffffff;
-    out property <color> surface-2: jam ? (dark ? #2a2225 : #f1e8e9) : dark ? #1e222b : #e9ecf2;
+    out property <color> bg: themed ? own.page : jam ? (dark ? #141012 : #faf6f6) : dark ? #0e1014 : #f4f5f8;
+    out property <color> surface: themed ? own.card : jam ? (dark ? #1e181a : #ffffff) : dark ? #161920 : #ffffff;
+    out property <color> surface-2: themed ? own.raised : jam ? (dark ? #2a2225 : #f1e8e9) : dark ? #1e222b : #e9ecf2;
     // The sizes of text on the desktop and phone layouts, one scale for every page
     // (the TV's grow with its screen instead): fine print, notes, ordinary text,
     // names and labels, what is typed, and the headings within a page.
@@ -49,16 +72,16 @@ export global Theme {
     out property <length> corner-large: 12px;
 
     // Lines that divide and frame: cards, rows, the page's parts.
-    out property <color> stroke: jam ? (dark ? #3a2f33 : #e3d7d9) : dark ? #282d38 : #d9dde6;
+    out property <color> stroke: themed ? own.line : jam ? (dark ? #3a2f33 : #e3d7d9) : dark ? #282d38 : #d9dde6;
     // The outline of something to type in, choose or switch: one that a person with
     // weak sight can still find (3 to 1 against every background, as WCAG asks).
-    out property <color> edge: jam ? (dark ? #8b7b80 : #86767a) : dark ? #6e7689 : #7a8194;
-    out property <color> text: jam ? (dark ? #f6f1f2 : #211619) : dark ? #eceef3 : #151821;
-    out property <color> text-dim: jam ? (dark ? #b9abaf : #5e4c51) : dark ? #98a1b3 : #4a5263;
+    out property <color> edge: themed ? own.outline : jam ? (dark ? #8b7b80 : #86767a) : dark ? #6e7689 : #7a8194;
+    out property <color> text: themed ? own.text : jam ? (dark ? #f6f1f2 : #211619) : dark ? #eceef3 : #151821;
+    out property <color> text-dim: themed ? own.quiet-text : jam ? (dark ? #b9abaf : #5e4c51) : dark ? #98a1b3 : #4a5263;
     // The flavour: its deeper step on light pages (the tile colour itself is too light
     // for words there), its light step on dark ones.
-    out property <color> accent: jam ? (dark ? #f98f84 : #a81f33) : dark ? #86b1ff : #30539a;
-    out property <color> on-accent: jam ? (dark ? #2a0509 : #ffffff) : dark ? #0a1022 : #ffffff;
+    out property <color> accent: themed ? own.accent : jam ? (dark ? #f98f84 : #a81f33) : dark ? #86b1ff : #30539a;
+    out property <color> on-accent: themed ? own.on-accent : jam ? (dark ? #2a0509 : #ffffff) : dark ? #0a1022 : #ffffff;
     out property <color> ok: dark ? #62d6a0 : #0d5c34;
     out property <color> warn: dark ? #f2bd6b : #734600;
     out property <color> bad: dark ? #f38181 : #ad2222;
@@ -106,11 +129,12 @@ export global Theme {
     out property <color> art-dim: #ffffffc8;
     out property <color> art-sale: #7be3b0;
 
-    // The TV's own colours: a TV is always dark, so these have one value each.
+    // The TV's own colours: a TV is always dark, so these have one value each (the
+    // backdrop's three, that of the person's theme where they chose one).
     // Its backdrop, from the top of the screen down, and the fade under its top bar.
-    out property <color> tv-sky-top: #151a26;
-    out property <color> tv-sky-bottom: #0b0d12;
-    out property <color> tv-fade: #131721;
+    out property <color> tv-sky-top: themed ? own.card : #151a26;
+    out property <color> tv-sky-bottom: themed ? own.page : #0b0d12;
+    out property <color> tv-fade: themed ? own.card : #131721;
     // What covers the page behind a picture's play mark, or behind a whole overlay.
     out property <color> tv-scrim: #000000a8;
     out property <color> tv-scrim-deep: #05070bf0;

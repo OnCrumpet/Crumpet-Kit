@@ -31,6 +31,15 @@ fn an_app_and_the_shared_parts_reach_each_other() {
     let light = theme.get_bg();
     theme.set_mode(2);
     assert_ne!(theme.get_bg(), light);
+    // A theme of the person's own, for dark pages alone: light ones stay as they are, and
+    // so does what a warning is drawn in.
+    let (night, warn) = (slint::Color::from_rgb_u8(1, 2, 3), theme.get_warn());
+    theme.set_dark_colours(crumpet_kit::ui::ThemeColours { page: night, ..Default::default() });
+    assert_ne!(theme.get_bg(), night);
+    theme.set_themed_dark(true);
+    assert_eq!((theme.get_bg(), theme.get_tv_sky_bottom(), theme.get_warn()), (night, night, warn));
+    theme.set_mode(1);
+    assert_eq!(theme.get_bg(), light);
     // [Which of the parts make a sound when a screen reader presses them is theirs to
     // say; that a sound asked for reaches the app is what is looked at here.]
     trial.global::<Sounds>().invoke_play(3);
