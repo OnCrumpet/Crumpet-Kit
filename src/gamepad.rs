@@ -7,7 +7,8 @@
 //! here, and what it does is handed to the window as the same key presses a remote
 //! would have made: the D-pad and the left stick are the arrows, the lower button
 //! (A on most pads, the cross on a PlayStation's) is OK, the right one (B, circle)
-//! is Back.
+//! is Back. Start is the Menu key: an app's TV layout can take it for "go" while something
+//! is being typed, as a console does.
 //!
 //! Only while the store's window is the one in front. A controller is read wherever
 //! the pointer or the keyboard is, and the person playing a game the store started
@@ -43,6 +44,7 @@ pub(crate) enum Press {
     Right,
     Ok,
     Back,
+    Start,
 }
 
 impl Press {
@@ -55,6 +57,7 @@ impl Press {
             Press::Right => Key::RightArrow.into(),
             Press::Ok => Key::Return.into(),
             Press::Back => Key::Escape.into(),
+            Press::Start => Key::Menu.into(),
         }
     }
 
@@ -71,7 +74,7 @@ impl Press {
     }
 
     fn is_a_direction(self) -> bool {
-        !matches!(self, Press::Ok | Press::Back)
+        !matches!(self, Press::Ok | Press::Back | Press::Start)
     }
 }
 
@@ -193,24 +196,28 @@ pub(crate) fn said_twice(last: &mut Option<(Press, usize, Instant)>, press: Pres
     twice
 }
 
+/// Which press a button is, if the store has a use for it.
+fn read_button(button: &gilrs::Button) -> Option<Press> {
+    use gilrs::Button;
+    Some(match button {
+        Button::DPadUp => Press::Up,
+        Button::DPadDown => Press::Down,
+        Button::DPadLeft => Press::Left,
+        Button::DPadRight => Press::Right,
+        Button::South => Press::Ok,
+        Button::East => Press::Back,
+        Button::Start => Press::Start,
+        _ => return None,
+    })
+}
+
 /// What one of the library's events means here. Buttons the store has no use for
 /// (the triggers, the other two of the four) mean nothing.
 fn read(event: &gilrs::EventType) -> Option<Did> {
-    use gilrs::{Axis, Button, EventType};
-    let button = |button: &Button| -> Option<Press> {
-        Some(match button {
-            Button::DPadUp => Press::Up,
-            Button::DPadDown => Press::Down,
-            Button::DPadLeft => Press::Left,
-            Button::DPadRight => Press::Right,
-            Button::South => Press::Ok,
-            Button::East => Press::Back,
-            _ => return None,
-        })
-    };
+    use gilrs::{Axis, EventType};
     match event {
-        EventType::ButtonPressed(which, _) => Some(Did::Button(button(which)?, true)),
-        EventType::ButtonReleased(which, _) => Some(Did::Button(button(which)?, false)),
+        EventType::ButtonPressed(which, _) => Some(Did::Button(read_button(which)?, true)),
+        EventType::ButtonReleased(which, _) => Some(Did::Button(read_button(which)?, false)),
         EventType::AxisChanged(Axis::LeftStickX | Axis::DPadX, value, _) => Some(Did::Stick(Some(*value), None)),
         EventType::AxisChanged(Axis::LeftStickY | Axis::DPadY, value, _) => Some(Did::Stick(None, Some(*value))),
         _ => None,
@@ -393,6 +400,11 @@ mod tests {
         assert_eq!(Press::Left.key_in(false), slint::SharedString::from(Key::Backtab));
         assert_eq!(Press::Ok.key_in(false), slint::SharedString::from(Key::Return));
         assert_eq!(Press::Down.key_in(true), slint::SharedString::from(Key::DownArrow));
+        // Start is one press too, and the Menu key.
+        assert_eq!(read_button(&gilrs::Button::Start), Some(Press::Start));
+        assert_eq!(pad.take(Did::Button(Press::Start, true), now), Some(Press::Start));
+        assert_eq!(pad.tick(now + Duration::from_secs(5)), None);
+        assert_eq!(Press::Start.key_in(true), slint::SharedString::from(Key::Menu));
     }
 
     #[test]
