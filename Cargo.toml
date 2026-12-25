@@ -28,8 +28,8 @@ serde_json = "1"
 # Asking a window whether it is in front, before a controller moves about in it. (That
 # part of Slint does not build without a renderer; the plain one is the smallest.)
 slint = { version = "=1.19.0", default-features = false, features = ["backend-winit", "renderer-software", "unstable-winit-030"] }
-# The quiet sounds that go with moving about. Playback only: the sounds are made in
-# code, so no decoders are needed.
+# The quiet sounds that go with moving about. Playback only: they are kept as plain
+# samples, so no decoders are needed.
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
 # Reading a game controller, so that an app can be driven from one (src/gamepad.rs).
 gilrs = "0.11"

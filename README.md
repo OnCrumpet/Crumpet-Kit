@@ -47,4 +47,6 @@ itself is given by the app: nothing here knows which one it is in.
 
 ## Licence
 
-GPL-3.0-only, as Crumpet Market.
+GPL-3.0-only, as Crumpet Market. The sounds in `src/sounds/` were made for Crumpet from
+recordings in the [Versilian Community Sample Library](https://github.com/sgossner/VCSL),
+which are CC0.
