@@ -1,11 +1,11 @@
 //! The quiet sounds that go with moving about.
 //!
-//! A tick as the highlight moves, a soft pop on a press, a lower note on the way back:
-//! enough to make a remote or a tap feel answered, in the manner of a phone's own
-//! interface sounds, and never more than that. They are made here, in code, from sine
-//! waves that die away within a few hundredths of a second; nothing is recorded or
-//! copied from anywhere. They are quiet by construction (the loudest is a twentieth
-//! of full volume) and one switch in Settings turns them off.
+//! Soft notes of a vibraphone, in B major as all of Crumpet's music is, so that they are
+//! at home beside it and in an app that plays none: enough to make a remote or a tap feel
+//! answered, and never more than that. They were made as Crumpet's music is, in code from
+//! recordings in the public domain (VCSL, CC0), and are kept in `sounds/` as they are
+//! played: plain samples, so that no decoder is needed. They are quiet, and one switch in
+//! Settings turns them off.
 
 #[cfg(not(target_os = "android"))]
 use std::sync::mpsc::Receiver;
@@ -40,34 +40,23 @@ impl Sound {
 /// Samples per second the sounds are made at.
 pub const RATE: u32 = 44_100;
 
-/// The sound as samples, one channel, between -1 and 1.
-pub fn samples(sound: Sound) -> Vec<f32> {
-    // How long it lasts, where its pitch starts and ends, a quieter note an octave or
-    // a fifth above to round it, how fast it dies away, and how loud it starts.
-    let (milliseconds, from_hz, to_hz, upper, decay_ms, level) = match sound {
-        Sound::Move => (16.0, 2100.0, 1700.0, 0.0, 3.5, 0.040),
-        Sound::Select => (60.0, 1050.0, 1050.0, 0.35, 14.0, 0.050),
-        Sound::Back => (64.0, 720.0, 540.0, 0.2, 16.0, 0.045),
-        Sound::Toggle => (30.0, 1480.0, 1560.0, 0.0, 7.0, 0.042),
+/// The sound as samples, one channel, between -1 and 1. Moving about has three notes, by
+/// `turn`, so that a row passed quickly is not one note over and over.
+pub fn samples(sound: Sound, turn: usize) -> Vec<f32> {
+    let kept: &[u8] = match sound {
+        Sound::Move => match turn % MOVES {
+            0 => include_bytes!("sounds/move-1.pcm"),
+            1 => include_bytes!("sounds/move-2.pcm"),
+            _ => include_bytes!("sounds/move-3.pcm"),
+        },
+        Sound::Select | Sound::Toggle => include_bytes!("sounds/select.pcm"),
+        Sound::Back => include_bytes!("sounds/back.pcm"),
     };
-    let count = (RATE as f32 * milliseconds / 1000.0) as usize;
-    let mut phase = 0.0f32;
-    (0..count)
-        .map(|n| {
-            let t = n as f32 / RATE as f32;
-            let along = n as f32 / count as f32;
-            let hz = from_hz + (to_hz - from_hz) * along;
-            phase += std::f32::consts::TAU * hz / RATE as f32;
-            let tone = phase.sin() + upper * (phase * 1.5).sin();
-            // A millisecond to come in, so it does not click; then it dies away, and
-            // the last two milliseconds are brought to nothing for the same reason.
-            let attack = (t / 0.001).min(1.0);
-            let decay = (-t * 1000.0 / decay_ms).exp();
-            let tail = ((count - n) as f32 / (RATE as f32 * 0.002)).min(1.0);
-            tone * attack * decay * tail * level
-        })
-        .collect()
+    let (kept, _) = kept.as_chunks::<2>();
+    kept.iter().map(|two| f32::from(i16::from_le_bytes(*two)) / 32768.0).collect()
 }
+
+const MOVES: usize = 3;
 
 /// How long the sound device is kept after the last sound. Held open, it is filled with
 /// silence many times a second for as long as the app runs; but some speakers take a
@@ -131,9 +120,11 @@ impl Player {
         let (send, heard) = std::sync::mpsc::channel::<Sound>();
         let _ = std::thread::Builder::new().name("sounds".into()).spawn(move || {
             let (Some(one), Some(rate)) = (std::num::NonZero::new(1u16), std::num::NonZero::new(RATE)) else { return };
+            let turn = std::cell::Cell::new(0);
             let play = |stream: &rodio::MixerDeviceSink, sound: Sound, silence: Duration| {
+                turn.set(turn.get() + 1);
                 let mut wave = vec![0.0; (RATE as f32 * silence.as_secs_f32()) as usize];
-                wave.extend(samples(sound));
+                wave.extend(samples(sound, turn.get()));
                 stream.mixer().add(rodio::buffer::SamplesBuffer::new(one, rate, wave));
             };
             play_all(&heard, device, play, KEPT_OPEN, TRIED_AGAIN);
@@ -175,7 +166,7 @@ impl Player {
     }
 }
 
-/// Each sound is a few hundredths of a second, made once and kept in a track of its own
+/// Each sound is a third of a second at most, made once and kept in a track of its own
 /// that is played again from the start each time. This is Android's player for short
 /// sounds on every version the apps run on (the native one, AAudio, begins only at
 /// Android 8). Played as interface sounds: they follow the device's volume and its mute,
@@ -187,7 +178,7 @@ impl Player {
 /// their end; nobody has heard them yet.]
 #[cfg(target_os = "android")]
 mod android {
-    use super::{samples, Sound, RATE};
+    use super::{samples, Sound, MOVES, RATE};
     use jni::objects::{JObject, JValue};
     use jni::refs::Global;
     use jni::{jni_sig, jni_str, Env};
@@ -200,13 +191,18 @@ mod android {
     const MODE_STATIC: i32 = 0;
     const SESSION_OF_ITS_OWN: i32 = 0;
 
-    /// The tracks made so far, by the number of the sound.
+    /// The tracks made so far: one for each note of moving about, and after them one for
+    /// each other sound by its number.
     #[derive(Default)]
-    pub struct Tracks([Option<Global<JObject<'static>>>; 4]);
+    pub struct Tracks {
+        made: [Option<Global<JObject<'static>>>; MOVES + 4],
+        turn: usize,
+    }
 
     impl Tracks {
         pub fn play(&mut self, env: &mut Env, sound: Sound) -> jni::errors::Result<()> {
-            let kept = &mut self.0[sound as usize];
+            self.turn = (self.turn + 1) % MOVES;
+            let kept = &mut self.made[if sound == Sound::Move { self.turn } else { MOVES + sound as usize }];
             let track = match kept {
                 Some(track) => {
                     // From the start again, cutting off the last one if it is still going.
@@ -214,7 +210,7 @@ mod android {
                     env.call_method(&*track, jni_str!("reloadStaticData"), jni_sig!("()I"), &[])?;
                     track
                 }
-                None => match made(env, sound)? {
+                None => match made(env, sound, self.turn)? {
                     Some(track) => kept.insert(track),
                     None => return Ok(()),
                 },
@@ -225,8 +221,8 @@ mod android {
     }
 
     /// A track with the sound in it, or none where Android would not take it.
-    fn made(env: &mut Env, sound: Sound) -> jni::errors::Result<Option<Global<JObject<'static>>>> {
-        let pcm: Vec<i16> = samples(sound).iter().map(|s| (s * i16::MAX as f32) as i16).collect();
+    fn made(env: &mut Env, sound: Sound, turn: usize) -> jni::errors::Result<Option<Global<JObject<'static>>>> {
+        let pcm: Vec<i16> = samples(sound, turn).iter().map(|s| (s * i16::MAX as f32) as i16).collect();
 
         let builder = env.new_object(jni_str!("android/media/AudioAttributes$Builder"), jni_sig!("()V"), &[])?;
         let returns = jni_sig!("(I)Landroid/media/AudioAttributes$Builder;");
@@ -287,27 +283,56 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use std::sync::Mutex;
 
+    /// How strong a note of this pitch is in it.
+    fn strength(wave: &[f32], hertz: f32) -> f32 {
+        let (mut sine, mut cosine) = (0.0, 0.0);
+        for (n, sample) in wave.iter().enumerate() {
+            let turn = std::f32::consts::TAU * hertz * n as f32 / RATE as f32;
+            sine += sample * turn.sin();
+            cosine += sample * turn.cos();
+        }
+        (sine * sine + cosine * cosine).sqrt()
+    }
+
     #[test]
     fn the_sounds_are_short_quiet_and_start_and_end_in_silence() {
         for sound in [Sound::Move, Sound::Select, Sound::Back, Sound::Toggle] {
-            let wave = samples(sound);
-            let seconds = wave.len() as f32 / RATE as f32;
-            assert!((0.01..=0.08).contains(&seconds), "{sound:?} lasts {seconds}s");
-            let peak = wave.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
-            assert!((0.01..=0.07).contains(&peak), "{sound:?} peaks at {peak}: quiet, but there");
-            // No click at either end.
-            assert!(wave[0].abs() < 0.002 && wave[wave.len() - 1].abs() < 0.002, "{sound:?}");
-            // Most of it is over in the first half: a tick, not a tone.
-            let energy = |part: &[f32]| part.iter().map(|s| s * s).sum::<f32>();
-            let half = wave.len() / 2;
-            assert!(energy(&wave[..half]) > 4.0 * energy(&wave[half..]), "{sound:?} dies away");
-            assert!(wave.iter().all(|s| s.is_finite()));
+            for turn in 0..MOVES {
+                let wave = samples(sound, turn);
+                let seconds = wave.len() as f32 / RATE as f32;
+                assert!((0.1..=0.35).contains(&seconds), "{sound:?} lasts {seconds}s");
+                let peak = wave.iter().fold(0.0f32, |peak, s| peak.max(s.abs()));
+                assert!((0.01..=0.09).contains(&peak), "{sound:?} peaks at {peak}: quiet, but there");
+                // No click at either end.
+                assert!(wave[0].abs() < 0.002 && wave[wave.len() - 1].abs() < 0.002, "{sound:?}");
+                // Most of it is over in the first half: it dies away.
+                let energy = |part: &[f32]| part.iter().map(|s| s * s).sum::<f32>();
+                let half = wave.len() / 2;
+                assert!(energy(&wave[..half]) > 4.0 * energy(&wave[half..]), "{sound:?} dies away");
+            }
         }
-        // The tick for moving is the shortest; stepping back is the lowest note.
-        assert!(samples(Sound::Move).len() < samples(Sound::Toggle).len());
-        assert!(samples(Sound::Toggle).len() < samples(Sound::Select).len());
+        // Moving about is the shortest, and has a note of its own each time.
+        assert!(samples(Sound::Move, 0).len() < samples(Sound::Select, 0).len());
+        assert!(
+            samples(Sound::Move, 0) != samples(Sound::Move, 1) && samples(Sound::Move, 1) != samples(Sound::Move, 2)
+        );
+        assert_eq!(samples(Sound::Move, 0), samples(Sound::Move, 3));
         assert_eq!(Sound::from_number(2), Some(Sound::Back));
         assert_eq!(Sound::from_number(9), None);
+    }
+
+    /// Of the notes from A4 to G#6, the strongest in each is one of B major's.
+    #[test]
+    fn each_is_a_note_of_crumpets_home_key() {
+        const B_MAJOR: [i32; 7] = [11, 1, 3, 4, 6, 8, 10];
+        for (sound, turn) in
+            [(Sound::Move, 0), (Sound::Move, 1), (Sound::Move, 2), (Sound::Select, 0), (Sound::Back, 0)]
+        {
+            let wave = samples(sound, turn);
+            let strong = |note: i32| strength(&wave, 440.0 * ((note - 69) as f32 / 12.0).exp2());
+            let loudest = (69..93).max_by(|a, b| strong(*a).total_cmp(&strong(*b))).unwrap();
+            assert!(B_MAJOR.contains(&(loudest % 12)), "{sound:?} {turn} is note {loudest}");
+        }
     }
 
     /// What was done with a made-up device, in order, while `press` ran.
@@ -431,11 +456,10 @@ mod by_ear {
         for (name, sound) in
             [("move", Sound::Move), ("select", Sound::Select), ("back", Sound::Back), ("toggle", Sound::Toggle)]
         {
-            let wave = samples(sound);
-            // A second of it: the sound four times with rests, as it would be heard in use.
+            // A second or two of it: the sound four times with rests, as it would be heard in use.
             let mut data: Vec<i16> = Vec::new();
-            for _ in 0..4 {
-                data.extend(wave.iter().map(|s| (s * i16::MAX as f32) as i16));
+            for turn in 0..4 {
+                data.extend(samples(sound, turn).iter().map(|s| (s * i16::MAX as f32) as i16));
                 data.extend(std::iter::repeat_n(0, RATE as usize / 4));
             }
             let bytes = (data.len() * 2) as u32;
