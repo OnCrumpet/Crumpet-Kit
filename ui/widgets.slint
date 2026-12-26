@@ -354,7 +354,7 @@ export component Button inherits Rectangle {
         animate width { duration: Theme.smooth; easing: ease-out; }
     }
     // One that cannot be pressed yet is an outline only, unlike one under the pointer.
-    background: !enabled ? transparent : primary ? (ta.pressed ? Theme.accent.darker(15%) : ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : (ta.pressed ? Theme.stroke : ta.has-hover ? Theme.surface-2 : Theme.surface);
+    background: !enabled ? transparent : primary ? (ta.pressed ? Theme.accent.darker(15%) : ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : (ta.pressed ? Theme.pressed : ta.has-hover ? Theme.surface-2 : Theme.surface);
     border-width: fs.has-focus ? 2px : primary && enabled ? 0px : 1px;
     border-color: fs.has-focus ? Theme.focus : !enabled ? Theme.stroke : root.danger ? Theme.bad : Theme.edge;
     accessible-role: button;

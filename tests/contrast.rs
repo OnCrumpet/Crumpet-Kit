@@ -81,6 +81,20 @@ fn every_text_colour_can_be_read_on_every_background_in_both_themes() {
     }
 }
 
+/// The dark words on the filled part of a TV's download bar, over any ground a theme of the
+/// person's own can have there: a black one is the worst.
+#[test]
+fn the_words_on_a_running_download_can_be_read_on_a_black_theme() {
+    let theme = include_str!("../ui/theme.slint");
+    let after = |start: &str| &theme[theme.find(start).unwrap_or_else(|| panic!("no {start}")) + start.len()..];
+    let fill = after("<color> tv-progress: themed ? #ffffff");
+    let strength = u8::from_str_radix(&fill[..2], 16).unwrap() as f64 / 255.0;
+    let words = after("<color> tv-on-light: #");
+    let part = |at: usize| u8::from_str_radix(&words[at..at + 2], 16).unwrap();
+    let ratio = contrast((part(0), part(2), part(4)), over((255, 255, 255), (0, 0, 0), strength));
+    assert!(ratio >= 4.5, "{ratio:.2} to 1");
+}
+
 /// The source colours of one theme (or the banners'), in `source_hue`'s order.
 fn source_colours(theme: &str, which: &str) -> Vec<(u8, u8, u8)> {
     let start = theme.find(&format!("<[color]> {which}:")).unwrap_or_else(|| panic!("no {which}"));

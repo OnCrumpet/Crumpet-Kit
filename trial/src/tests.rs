@@ -37,6 +37,74 @@ fn an_app_and_the_shared_parts_reach_each_other() {
     assert_eq!(heard.borrow().last(), Some(&3));
 }
 
+/// Every colour of a theme lands where it belongs, on its own side, whichever flavour the
+/// app has; and what carries a meaning stays as it is.
+#[test]
+fn a_theme_gives_each_colour_its_place() {
+    use slint::Color;
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    let theme = trial.global::<Theme>();
+    let of = |side: u8| -> [Color; 9] { std::array::from_fn(|at| Color::from_rgb_u8(side, at as u8 * 20, 9)) };
+    let given = |side: u8| {
+        let [page, card, raised, line, outline, text, quiet_text, accent, on_accent] = of(side);
+        crumpet_kit::ui::ThemeColours { page, card, raised, line, outline, text, quiet_text, accent, on_accent }
+    };
+    let drawn = || {
+        [
+            theme.get_bg(),
+            theme.get_surface(),
+            theme.get_surface_2(),
+            theme.get_stroke(),
+            theme.get_edge(),
+            theme.get_text(),
+            theme.get_text_dim(),
+            theme.get_accent(),
+            theme.get_on_accent(),
+        ]
+    };
+    let tv = || [theme.get_tv_sky_top(), theme.get_tv_sky_bottom(), theme.get_tv_fade()];
+    let meant = || [theme.get_ok(), theme.get_warn(), theme.get_bad(), theme.get_focus()];
+    const LIGHT: u8 = 200;
+    const DARK: u8 = 10;
+    for jam in [false, true] {
+        theme.set_jam(jam);
+        let own = [1, 2].map(|mode| {
+            theme.set_mode(mode);
+            (drawn(), tv(), meant(), theme.get_pressed())
+        });
+        theme.set_light_colours(given(LIGHT));
+        theme.set_dark_colours(given(DARK));
+        for (light, dark) in [(false, false), (true, false), (false, true), (true, true)] {
+            theme.set_themed_light(light);
+            theme.set_themed_dark(dark);
+            for (mode, themed, side) in [(1, light, LIGHT), (2, dark, DARK)] {
+                theme.set_mode(mode);
+                let (before, before_tv, before_meant, before_pressed) = own[mode as usize - 1];
+                assert_eq!(theme.get_themed(), themed);
+                assert_eq!(drawn(), if themed { of(side) } else { before }, "mode {mode}, jam {jam}");
+                assert_eq!(meant(), before_meant);
+                // Words are on it: never the lines, which a theme may draw as strong as those.
+                assert_eq!(theme.get_pressed(), if themed { of(side)[0] } else { before_pressed });
+                if mode == 2 {
+                    let [top, bottom, fade] = tv();
+                    assert_eq!(
+                        [top, bottom],
+                        if themed { [of(side)[1], of(side)[0]] } else { [before_tv[0], before_tv[1]] }
+                    );
+                    assert_eq!(fade == before_tv[2], !themed);
+                    assert_eq!(theme.get_tv_paused() == of(side)[0], themed);
+                    theme.set_plain(true);
+                    assert_eq!(theme.get_tv_fade() == bottom, themed, "on a flat ground it is that ground's colour");
+                    theme.set_plain(false);
+                }
+            }
+        }
+        theme.set_themed_light(false);
+        theme.set_themed_dark(false);
+    }
+}
+
 fn told(trial: &Trial) -> Told {
     let reach = trial.global::<Reach>();
     Told {
