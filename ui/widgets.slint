@@ -188,6 +188,24 @@ export component Chip inherits Rectangle {
     }
 }
 
+// With high contrast the accent is nearly as light as the ring of focus (or as dark, on a
+// light page). A second ring inside the first, of the colour of the words there, tells
+// where the keyboard is on anything filled with the accent.
+export component SecondRing inherits Rectangle {
+    in property <length> corner;
+    // How wide the first is, and this one with it.
+    in property <length> ring: 2px;
+    if Theme.high-contrast : Rectangle {
+        x: root.ring;
+        y: root.ring;
+        width: root.width - 2 * root.ring;
+        height: root.height - 2 * root.ring;
+        border-radius: root.corner - root.ring;
+        border-width: root.ring;
+        border-color: Theme.on-accent;
+    }
+}
+
 export component ChoiceChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
@@ -205,6 +223,7 @@ export component ChoiceChip inherits Rectangle {
     // The keyboard's ring shows on a chosen chip too.
     border-width: fs.has-focus ? 2px : selected ? 0px : 1px;
     border-color: fs.has-focus ? Theme.focus : Theme.edge;
+    if fs.has-focus && selected : SecondRing { corner: 16px; }
     accessible-role: button;
     accessible-label: text;
     accessible-item-selectable: root.choice;
@@ -357,6 +376,7 @@ export component Button inherits Rectangle {
     background: !enabled ? transparent : primary ? (ta.pressed ? Theme.accent.darker(15%) : ta.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : (ta.pressed ? Theme.pressed : ta.has-hover ? Theme.surface-2 : Theme.surface);
     border-width: fs.has-focus ? 2px : primary && enabled ? 0px : 1px;
     border-color: fs.has-focus ? Theme.focus : !enabled ? Theme.stroke : root.danger ? Theme.bad : Theme.edge;
+    if fs.has-focus && primary : SecondRing { corner: Theme.corner; }
     accessible-role: button;
     accessible-label: text;
     accessible-enabled: enabled;
@@ -610,6 +630,16 @@ export component Toggle inherits Rectangle {
     background: checked ? Theme.accent : Theme.surface-2;
     border-width: fs.has-focus ? 2px : 1px;
     border-color: fs.has-focus ? Theme.focus : checked ? Theme.accent : Theme.edge;
+    // (Round it, off its edge: inside, it would run into the knob. See SecondRing.)
+    if fs.has-focus && checked && Theme.high-contrast : Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: self.height / 2;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
     accessible-role: switch;
     accessible-label: label;
     accessible-checkable: true;
