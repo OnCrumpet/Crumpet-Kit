@@ -81,6 +81,87 @@ fn every_text_colour_can_be_read_on_every_background_in_both_themes() {
     }
 }
 
+/// The colours of high contrast, by their names in `ThemeColours`.
+fn strong(theme: &str, shade: &str) -> impl Fn(&str) -> (u8, u8, u8) {
+    let start = format!("<ThemeColours> strong-{shade}: {{");
+    let from = theme.find(&start).unwrap_or_else(|| panic!("no {start}")) + start.len();
+    let list = theme[from..].split('}').next().unwrap().to_string();
+    move |name| {
+        let given = list.split(',').find_map(|one| one.trim().strip_prefix(&format!("{name}: #")));
+        let hex = given.unwrap_or_else(|| panic!("no {name}"));
+        let part = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).unwrap();
+        (part(0), part(2), part(4))
+    }
+}
+
+/// With high contrast every word stands 7 to 1 from what it lies on (what WCAG asks at its
+/// strictest, 1.4.6), and every line 4.5 to 1.
+#[test]
+fn high_contrast_is_high() {
+    let theme = include_str!("../ui/theme.slint");
+    for (shade, at) in [("light", 0), ("dark", 1)] {
+        let of = strong(theme, shade);
+        for ground in ["page", "card", "raised"] {
+            for words in ["text", "quiet-text", "accent"] {
+                let ratio = contrast(of(words), of(ground));
+                assert!(ratio >= 7.0, "{shade}: {words} on {ground} is {ratio:.2} to 1");
+            }
+            for line in ["line", "outline"] {
+                let ratio = contrast(of(line), of(ground));
+                assert!(ratio >= 4.5, "{shade}: {line} on {ground} is {ratio:.2} to 1");
+            }
+            // (What carries a meaning keeps its colour, and is read there as well.)
+            for meaning in ["ok", "warn", "bad"] {
+                let ratio = contrast(colour(theme, "blueberry", meaning)[at], of(ground));
+                assert!(ratio >= 4.5, "{shade}: {meaning} on {ground} is {ratio:.2} to 1");
+            }
+        }
+        // Where the keyboard or the remote is shows by an outline turning into the ring.
+        let ring = contrast(colour(theme, "blueberry", "focus")[at], of("outline"));
+        assert!(ring >= 3.0, "{shade}: the ring of focus on an outline is {ring:.2} to 1");
+        assert_ne!(of("text"), of("quiet-text"), "{shade}: a hint is not something typed");
+        assert!(contrast(of("on-accent"), of("accent")) >= 7.0, "{shade}: the main button's words");
+    }
+}
+
+/// Whatever is filled with the accent shows the keyboard by a second ring in high contrast:
+/// the first is lost against it.
+#[test]
+fn what_is_filled_with_the_accent_shows_the_keyboard_in_high_contrast() {
+    let widgets = include_str!("../ui/widgets.slint");
+    let part = |name: &str| {
+        let from = widgets.split(&format!("export component {name} inherits")).nth(1);
+        from.unwrap_or_else(|| panic!("no {name}")).split("export component").next().unwrap()
+    };
+    assert!(part("SecondRing").contains("border-color: Theme.on-accent;"));
+    assert!(part("Button").contains("if fs.has-focus && primary : SecondRing"));
+    assert!(part("ChoiceChip").contains("if fs.has-focus && selected : SecondRing"));
+    assert!(part("Toggle").contains("if fs.has-focus && checked && Theme.high-contrast : Rectangle"));
+}
+
+/// The quiet text of a TV is read from across a room: 7 to 1 at least, on every ground, and
+/// still quieter than the text beside it.
+#[test]
+fn quiet_text_on_a_tv_is_brighter() {
+    let theme = include_str!("../ui/theme.slint");
+    let [jam, blueberry] = {
+        let line = theme.lines().find(|line| line.contains("<color> far-quiet:")).expect("no far-quiet");
+        let mut found = line.split('#').skip(1).map(|hex| {
+            let part = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).unwrap();
+            (part(0), part(2), part(4))
+        });
+        [found.next().unwrap(), found.next().unwrap()]
+    };
+    for (flavour, quiet) in [("jam", jam), ("blueberry", blueberry)] {
+        let of = |name: &str| colour(theme, flavour, name)[1];
+        for ground in ["bg", "surface", "surface-2"] {
+            let ratio = contrast(quiet, of(ground));
+            assert!(ratio >= 7.0, "{flavour}: on {ground} it is {ratio:.2} to 1");
+            assert!(ratio > contrast(of("text-dim"), of(ground)) && ratio < contrast(of("text"), of(ground)));
+        }
+    }
+}
+
 /// The dark words on the filled part of a TV's download bar, over any ground a theme of the
 /// person's own can have there: a black one is the worst.
 #[test]

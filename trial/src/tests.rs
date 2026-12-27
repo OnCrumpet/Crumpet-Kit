@@ -37,6 +37,43 @@ fn an_app_and_the_shared_parts_reach_each_other() {
     assert_eq!(heard.borrow().last(), Some(&3));
 }
 
+/// High contrast takes the place of the app's own colours and of a chosen theme's, light or
+/// dark, and gives them back; seen from afar, only a dark page's quiet text is lighter.
+#[test]
+fn high_contrast_comes_before_any_other_colours() {
+    use slint::Color;
+    i_slint_backend_testing::init_no_event_loop();
+    let trial = Trial::new().unwrap();
+    let theme = trial.global::<Theme>();
+    let drawn = || [theme.get_bg(), theme.get_surface_2(), theme.get_stroke(), theme.get_text(), theme.get_text_dim()];
+    let (white, black) = (Color::from_rgb_u8(255, 255, 255), Color::from_rgb_u8(0, 0, 0));
+    for (mode, page, words, quiet) in [(1, white, black, 0x33), (2, black, white, 0xd0)] {
+        let quiet = Color::from_rgb_u8(quiet, quiet, quiet);
+        theme.set_mode(mode);
+        for themed in [false, true] {
+            theme.set_themed_light(themed);
+            theme.set_themed_dark(themed);
+            let before = drawn();
+            theme.set_high_contrast(true);
+            assert_eq!([theme.get_bg(), theme.get_text(), theme.get_text_dim()], [page, words, quiet]);
+            theme.set_high_contrast(false);
+            assert_eq!(drawn(), before);
+        }
+        theme.set_themed_light(false);
+        theme.set_themed_dark(false);
+        for jam in [false, true] {
+            theme.set_jam(jam);
+            let near = drawn();
+            theme.set_far(true);
+            let far = drawn();
+            theme.set_far(false);
+            assert_eq!(far[..4], near[..4]);
+            assert_eq!(far[4] != near[4], mode == 2);
+        }
+        theme.set_jam(false);
+    }
+}
+
 /// Every colour of a theme lands where it belongs, on its own side, whichever flavour the
 /// app has; and what carries a meaning stays as it is.
 #[test]
