@@ -1,12 +1,17 @@
 //! `cargo run -p crumpet-kit-trial`: the shared parts, to look at. With `sign-in` after
-//! it, a sign-in under way; and `tv` or `phone` after that, as those show it.
+//! it, a sign-in under way; and `tv` or `phone` after that, as those show it. With `records`,
+//! covers drawn for music and a list of songs.
 
-use crumpet_kit_trial::{SigningIn, Trial};
+use crumpet_kit_trial::{Records, SigningIn, Trial};
 use slint::ComponentHandle;
 
 fn main() -> Result<(), slint::PlatformError> {
     let mut said = std::env::args().skip(1);
-    if said.next().as_deref() == Some("sign-in") {
+    let first = said.next();
+    if first.as_deref() == Some("records") {
+        return Records::new()?.run();
+    }
+    if first.as_deref() == Some("sign-in") {
         let window = SigningIn::new()?;
         let on = said.next().unwrap_or_default();
         window.set_tv(on == "tv");

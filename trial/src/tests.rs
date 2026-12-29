@@ -1,4 +1,4 @@
-use crate::{Cards, Covers, Pictures, Places, Reach, SigningIn, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Cards, Covers, Pictures, Places, Reach, Records, SigningIn, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -909,4 +909,105 @@ fn a_finger_moves_a_row_of_large_cards() {
     settle();
     assert_eq!(cards.get_opened(), "");
     assert!(card(&cards, "Alpha").is_none_or(|(from, _)| from < -100.0));
+}
+
+/// Every pixel of the records' window, drawn without a graphics card.
+fn drawn(records: &Records, window: &MinimalSoftwareWindow, wide: usize, high: usize) -> Vec<Rgb8Pixel> {
+    records.show().unwrap();
+    window.set_size(PhysicalSize::new(wide as u32, high as u32));
+    window.request_redraw();
+    let mut seen = vec![Rgb8Pixel::default(); wide * high];
+    assert!(window.draw_if_needed(|renderer| {
+        renderer.render(&mut seen, wide);
+    }));
+    seen
+}
+
+/// A record without a picture has a figure on it: each number another one, the same for the
+/// same number, never under its name; and the picture where there is one.
+#[test]
+fn a_record_without_a_picture_has_a_cover_of_its_own() {
+    const WIDE: usize = 1360;
+    const HIGH: usize = 620;
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Drawn(window.clone()))).unwrap();
+    let records = Records::new().unwrap();
+    records.global::<Theme>().set_mode(2);
+    records.set_picture(colour(0, 255, 0, 300, 300));
+    let seen = drawn(&records, &window, WIDE, HIGH);
+    if let Ok(file) = std::env::var("RECORDS_PPM") {
+        let pixels: Vec<u8> = seen.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        std::fs::write(file, [format!("P6 {WIDE} {HIGH} 255\n").as_bytes(), &pixels].concat()).unwrap();
+    }
+    // Covers of 146 px, 18 apart, from 24 on.
+    let at = |card: usize, across: usize, down: usize| seen[(24 + down) * WIDE + 24 + card * 164 + across];
+    // The figure as its shape alone: where it is not the paper.
+    let shape = |card: usize| -> Vec<bool> {
+        let paper = at(card, 73, 141);
+        (0..80)
+            .flat_map(|down| (3..143).map(move |across| (across, down)))
+            .map(|(x, y)| at(card, x, y) != paper)
+            .collect()
+    };
+    let shapes: Vec<Vec<bool>> = (0..8).map(shape).collect();
+    for (one, figure) in shapes.iter().enumerate() {
+        let inked = figure.iter().filter(|there| **there).count();
+        assert!(inked > figure.len() / 10, "figure {one} is hardly there: {inked}");
+        for (other, beside) in shapes.iter().enumerate().skip(one + 1) {
+            let apart = figure.iter().zip(beside).filter(|(a, b)| a != b).count();
+            assert!(apart > figure.len() / 20, "{one} and {other} look the same");
+        }
+        // Beside the words there is the paper alone.
+        assert!((124..138).all(|down| at(one, 6, down) == at(one, 73, 141)), "figure {one} is under its name");
+    }
+    // The one with a picture shows that.
+    let row = 24 + 146 + 8 + 20;
+    let green =
+        |across: usize| (row..HIGH).any(|down| seen[down * WIDE + 24 + 2 * 164 + across] == Rgb8Pixel::new(0, 255, 0));
+    assert!(green(4) && green(74));
+}
+
+/// A song that opens something is pressed with the keyboard and by a screen reader; one that
+/// is only to be read is neither a button nor on the keyboard's way.
+#[test]
+fn a_song_is_pressed_only_where_it_opens_something() {
+    i_slint_backend_testing::init_no_event_loop();
+    let records = Records::new().unwrap();
+    records.show().unwrap();
+    settle();
+    let called = |name: &str| ElementHandle::find_by_accessible_label(&records, name).next().unwrap();
+    let first = called("1. Low Tide");
+    assert_eq!(first.accessible_role(), Some(i_slint_backend_testing::AccessibleRole::Button));
+    assert_eq!(first.accessible_description().unwrap(), "3:42");
+    first.invoke_accessible_default_action();
+    assert_eq!((records.get_pressed(), records.get_presses()), (1, 1));
+    let last = called("3. Only to be read");
+    assert_eq!(last.accessible_role(), Some(i_slint_backend_testing::AccessibleRole::Text));
+    assert_eq!(last.accessible_description().unwrap(), "58 seconds");
+    last.invoke_accessible_default_action();
+    assert_eq!(records.get_presses(), 1);
+    // Eleven covers come before the songs; past the second there is nothing left but the first cover.
+    for _ in 0..13 {
+        press(records.window(), Key::Tab);
+    }
+    press(records.window(), Key::Return);
+    assert_eq!((records.get_pressed(), records.get_presses()), (2, 2));
+    press(records.window(), Key::Tab);
+    press(records.window(), Key::Return);
+    assert_ne!(records.get_pressed(), 3);
+}
+
+/// On a TV the page has the keyboard: a song never takes it, and says when the remote is on it.
+#[test]
+fn a_song_on_a_tv_leaves_the_keyboard_to_the_page() {
+    i_slint_backend_testing::init_no_event_loop();
+    let records = Records::new().unwrap();
+    records.set_tv(true);
+    records.set_on(1);
+    records.show().unwrap();
+    settle();
+    for text in [Key::Tab, Key::Return] {
+        press(records.window(), text);
+    }
+    assert_eq!(records.get_presses(), 0);
 }

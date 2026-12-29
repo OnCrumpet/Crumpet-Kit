@@ -364,4 +364,9 @@ fn a_name_is_read_on_a_cover_of_any_colour() {
     let lightest = over((255, 255, 255), (0x10, 0x13, 0x1a), 0.4);
     let ratio = contrast((255, 255, 255), lightest);
     assert!(ratio >= 4.5, "white words on the lightest cover are {ratio:.2} to 1");
+    let music = include_str!("../ui/music.slint");
+    assert!(
+        music.contains("paper: root.tint.mix(#10131a, 0.4)"),
+        "a record's paper is made another way: change this too"
+    );
 }
