@@ -17,7 +17,8 @@ import { Marquee, Reach, Sounds } from "widgets.slint";
 //     property <bool> called: strip.called == i;
 //     changed called => { if (self.called) { its-press.focus(); } }
 //
-// and `strip.reached(i, x, width)` when the keyboard comes to it. (They say where they are
+// and `strip.reached(i, x, width)` when the keyboard comes to it; and it calls `Reach.to`
+// then, as every control does, or an arrow of a remote goes by it. (They say where they are
 // themselves: pictures are each as wide as their own shape, and a row does not know.)
 export component Strip inherits Rectangle {
     // How many there are in it.
@@ -103,21 +104,26 @@ export component Strip inherits Rectangle {
     // (src/around.rs). The row stays where it was meanwhile, though Slint begins to slide to
     // each; and then comes to the one it went to, if that one is in this row.
     property <length> kept;
-    property <length> stood;
+    property <length> stood-y;
+    property <length> its-middle;
+    property <length> its-x;
     property <bool> been-round;
     property <int> told: Reach.going-round ? -1 : Reach.tick;
     changed told => {
         if (Reach.going-round) {
             root.kept = root.from;
-            root.stood = root.at;
+            root.stood-y = root.absolute-position.y;
             root.been-round = true;
             return;
         }
         if (root.been-round) {
             root.been-round = false;
+            // (Where the row lay before: the page may have scrolled to the control already.)
+            root.its-middle = Reach.y + Reach.height / 2 - root.stood-y;
+            root.its-x = Reach.x - root.absolute-position.x + root.at;
             root.go(root.kept);
-            if (Reach.y >= root.absolute-position.y - 1px && Reach.y < root.absolute-position.y + flick.height) {
-                root.show(Reach.x - root.absolute-position.x + root.stood, Reach.width);
+            if (root.its-middle > 0px && root.its-middle < flick.height && root.its-x > -1px && root.its-x + Reach.width < flick.content-width + 1px) {
+                root.show(root.its-x, Reach.width);
             }
         }
     }

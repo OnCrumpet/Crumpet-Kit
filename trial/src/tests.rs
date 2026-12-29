@@ -684,16 +684,7 @@ fn the_arrow_keys_go_along_a_row_of_large_cards() {
 fn a_remote_goes_through_a_row_of_large_cards() {
     let cards = cards(760.0);
     let arrow = |way: Way, fresh: bool| {
-        cards.global::<Reach>().set_going_round(true);
-        settle();
-        step(
-            &cards,
-            way,
-            fresh,
-            true,
-            |cards| said(cards.global::<Reach>()),
-            |cards| cards.global::<Reach>().set_going_round(false),
-        );
+        arrow_in(&cards, way, fresh, 1);
         settle();
     };
     let opened = || {
@@ -721,6 +712,58 @@ fn a_remote_goes_through_a_row_of_large_cards() {
     settle();
     assert_eq!(cards.get_pressed(), 2);
     assert!(in_view(&cards, "Zeta"));
+}
+
+/// An arrow of a remote, looked round for `late` after the key was pressed.
+fn arrow_in(cards: &Cards, way: Way, fresh: bool, late: u64) {
+    cards.global::<Reach>().set_going_round(true);
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(late));
+    step(
+        cards,
+        way,
+        fresh,
+        true,
+        |cards| said(cards.global::<Reach>()),
+        |cards| cards.global::<Reach>().set_going_round(false),
+    );
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+}
+
+/// Arrows quicker than the row slides, on a computer that is slow to hear them, still end
+/// with the card whole and a part of the next one beside it.
+#[test]
+fn a_held_arrow_of_a_remote_ends_with_the_card_in_view() {
+    let cards = cards(760.0);
+    arrow_in(&cards, Way::Down, true, 1);
+    arrow_in(&cards, Way::Down, false, 1);
+    settle();
+    for name in ["Beta", "Gamma", "Delta"] {
+        arrow_in(&cards, Way::Right, false, 33);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(7));
+        key(&cards, Key::Return);
+        assert_eq!(cards.get_opened(), name);
+    }
+    settle();
+    assert_eq!(card(&cards, "Delta"), Some((408.0, 688.0)));
+}
+
+/// The page scrolls to the row at once as the arrow comes to it, and the row still comes to
+/// the card.
+#[test]
+fn a_row_on_a_page_that_scrolls_comes_to_its_card() {
+    let cards = cards(760.0);
+    arrow_in(&cards, Way::Down, true, 1);
+    settle();
+    arrow_in(&cards, Way::Down, false, 1);
+    settle();
+    arrow_in(&cards, Way::Right, false, 1);
+    settle();
+    cards.set_scrolls(300.0);
+    arrow_in(&cards, Way::Right, false, 1);
+    settle();
+    key(&cards, Key::Return);
+    assert_eq!(cards.get_opened(), "Gamma");
+    assert_eq!(card(&cards, "Gamma"), Some((408.0, 688.0)));
 }
 
 /// A finger moves it on a phone, and opens nothing by that.
