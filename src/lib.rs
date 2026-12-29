@@ -22,3 +22,4 @@ pub mod instance;
 pub mod models;
 pub mod osk;
 pub mod sound;
+pub mod streams;
