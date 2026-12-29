@@ -477,6 +477,42 @@ fn the_bar_says_why_it_cannot_play() {
     assert!(named(&window, "Play").is_some(), "it can be tried again");
 }
 
+/// The bar has room for two lines: a long name is not shown whole there where nothing may
+/// move, and where it moves, it comes to rest.
+#[test]
+fn a_long_name_stays_within_the_bar() {
+    i_slint_backend_testing::init_no_event_loop();
+    for (compact, still) in [(false, true), (true, true), (true, false)] {
+        let window = listening(true, compact);
+        window.global::<Theme>().set_reduce_motion(still);
+        let long = "The programme with by far the longest name of all there are on the air tonight".to_string();
+        window.set_on(crumpet_kit::ui::SoundOn { name: long.clone().into(), line: long.into(), ..on_air(true) });
+        settle();
+        let lines = || ElementHandle::find_by_element_type_name(&window, "Marquee").collect::<Vec<_>>();
+        let bar = ElementHandle::find_by_element_type_name(&window, "PlayerBar").next().unwrap();
+        let bar = (bar.absolute_position().y, bar.absolute_position().y + bar.size().height);
+        let inside: Vec<_> = lines().into_iter().filter(|line| line.absolute_position().y >= bar.0 - 30.0).collect();
+        assert_eq!(inside.len(), 2, "{compact} {still}");
+        for line in inside {
+            let (top, high) = (line.absolute_position().y, line.size().height);
+            assert!(top >= bar.0 && top + high <= bar.1 && high < 26.0, "{compact} {still}: {top} {high} in {bar:?}");
+        }
+        // How far to the left its words are: looked at for three seconds.
+        let gone = || {
+            let labels = || ElementHandle::find_by_element_id(&window, "Marquee::label");
+            let words = || labels().map(|at| at.absolute_position()).filter(|at| at.y >= bar.0).map(|at| at.x);
+            let first: Vec<f32> = words().collect();
+            (0..30).any(|_| {
+                i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+                words().zip(&first).any(|(now, first)| (now - first).abs() > 1.0)
+            })
+        };
+        assert_eq!(gone(), !still, "{compact} {still}");
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(120));
+        assert!(!gone(), "it goes on and on");
+    }
+}
+
 /// An episode is played and marked by two buttons of its own, and a tile by a press.
 #[test]
 fn tiles_and_episodes_are_pressed() {
@@ -490,6 +526,12 @@ fn tiles_and_episodes_are_pressed() {
     assert_eq!(window.get_told(), "heard");
     named(&window, "Heard: press if it was not").unwrap().invoke_accessible_default_action();
     assert_eq!(window.get_told(), "not heard");
+    // What is seen of them is told as well, and of what is alike, which one it is.
+    let of = |label: &str| named(&window, label).unwrap().accessible_description().unwrap_or_default();
+    assert_eq!(of("Radio of the North"), "Norway · 128 kbps · Playing");
+    assert_eq!(of("A show with quite a long name"), "Somebody · Saved");
+    assert_eq!(of("One that was heard"), "5 December · 40 min · Heard");
+    assert_eq!((of("Mark as heard"), of("Play")), ("The first episode".into(), "The first episode".into()));
 }
 
 /// A remote's buttons tell which one was pressed, say in words what the one it is on does,

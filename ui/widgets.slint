@@ -1346,15 +1346,26 @@ export component Marquee {
     // What it is drawn on: while it moves, its words fade into this at the edge
     // they are hidden behind, so that they read as moving, not cut through.
     in property <color> ground: Theme.surface;
+    // So often there and back, then it rests: for what is active for hours, such as the
+    // name of what plays. 0 is for as long as it is active.
+    in property <int> passes;
+    property <bool> passed;
     property <length> over: max(0px, probe.preferred-width - root.width);
     property <bool> cut: root.over > 0.5px;
-    property <bool> moving: root.active && root.cut && !Theme.reduce-motion;
+    property <bool> moving: root.active && root.cut && !root.passed && !Theme.reduce-motion;
     property <bool> whole: root.active && root.cut && Theme.reduce-motion;
     // About forty letters a second: read, not chased.
     property <float> travel: max(400, root.over / 1px * 18);
     property <float> cycle: 1000 + root.travel + 1500 + root.travel + 1500;
     property <float> since: 0;
     changed moving => { root.since = animation-tick() / 1ms; }
+    changed active => { root.passed = false; }
+    changed text => { root.passed = false; root.since = animation-tick() / 1ms; }
+    Timer {
+        interval: max(1, root.passes) * root.cycle * 1ms;
+        running: root.passes > 0 && root.moving;
+        triggered => { root.passed = true; }
+    }
     property <float> t: root.moving ? Math.mod(animation-tick() / 1ms - root.since, root.cycle) : 0;
     property <length> offset: root.t < 1000 ? 0px
         : root.t < 1000 + root.travel ? root.over * (root.t - 1000) / root.travel
