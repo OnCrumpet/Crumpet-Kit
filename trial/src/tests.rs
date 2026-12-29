@@ -386,8 +386,17 @@ fn a_sign_in_under_way_is_all_in_sight() {
     assert_eq!((window.get_here(), window.get_stopped()), (1, 0));
     press("Stop waiting for the shop");
     assert_eq!((window.get_here(), window.get_stopped()), (1, 1));
-    // Where no other device can be used, no code is shown that would lead nowhere.
+    // What is sent is sealed with this device's own code, and it says which device that is.
+    let sealed = |on: &str| format!("What your phone sends is sealed with a key made from this code, which only this {on} has: enter it nowhere else. Both must be on the same home network.");
+    assert!(there(&sealed("TV")).is_some() && there(&sealed("handheld")).is_none());
     window.set_handheld(true);
+    settle();
+    assert!(there(&sealed("TV")).is_none() && there(&sealed("handheld")).is_some());
+    // The answer is there: nothing is waited for any more, whatever is still shown.
+    window.set_answered(true);
+    settle();
+    assert!(there("One moment…").is_some() && there(waits).is_none());
+    // Where no other device can be used, no code is shown that would lead nowhere.
     window.set_alone(true);
     for (tv, narrow) in [(true, false), (false, false), (false, true)] {
         window.set_tv(tv);
