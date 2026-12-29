@@ -1,4 +1,4 @@
-use crate::{Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Pictures, Reach, Sounds, Streams, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -338,6 +338,39 @@ fn the_button_of_an_empty_page_has_the_keyboard_when_got_about_by_keys() {
         enter(&trial);
         assert_eq!(trial.get_found(), i32::from(by_keys), "by keys: {by_keys}");
     }
+}
+
+/// Who streams a game: each card says who, what and how many, opens its own stream, and
+/// on a TV the one the remote is on is the one a screen reader is told of.
+#[test]
+fn a_streams_card_opens_that_stream() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = Streams::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(760.0, 720.0));
+    window.set_streams(crate::streams());
+    let cards = |name: &str| -> Vec<ElementHandle> {
+        ElementHandle::find_by_accessible_label(&window, &format!("Watch {name} on Twitch")).collect()
+    };
+    // The desk's first, then the TV's.
+    let [desk, tv] = &cards("Trailmix")[..] else { panic!("not one of each") };
+    assert!(desk.accessible_description().unwrap().starts_with("312 viewers  ·  Deutsch. Every achievement"));
+    desk.invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 1);
+    tv.invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 101);
+    let quiet = &cards("The Slow and Quiet Sunday Morning Company")[0];
+    assert_eq!(quiet.accessible_description().unwrap(), "1 viewer", "no title, nothing said of one");
+
+    // Three beside each other in a wide window, one below the other on a phone, and all
+    // of them inside what holds them.
+    let desk = |name: &str| (cards(name)[0].absolute_position(), cards(name)[0].size());
+    let (first, last) = (desk("Lantern Lena"), desk("The Slow and Quiet Sunday Morning Company"));
+    assert!(first.0.y == last.0.y && last.0.x > first.0.x);
+    window.window().set_size(slint::LogicalSize::new(380.0, 1600.0));
+    let (first, last) = (desk("Lantern Lena"), desk("The Slow and Quiet Sunday Morning Company"));
+    assert!(first.0.x == last.0.x && last.0.y > first.0.y + first.1.height);
+    let end = last.0.y + last.1.height - first.0.y;
+    assert!((end - window.get_cards_tall()).abs() < 1.0, "{end} of {}", window.get_cards_tall());
 }
 
 /// What draws a window into memory, to look at its pixels.

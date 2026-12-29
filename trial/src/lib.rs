@@ -4,7 +4,7 @@
 
 slint::include_modules!();
 
-use crumpet_kit::ui::{SafetyFact, SafetyPermission};
+use crumpet_kit::ui::{SafetyFact, SafetyPermission, StreamLook};
 use slint::{ModelRc, VecModel};
 
 /// Made-up facts, for the marks and their rows.
@@ -18,6 +18,26 @@ pub fn facts() -> ModelRc<SafetyFact> {
             text: "Sandboxed, with leave to read some files".into(),
             permissions: ModelRc::new(VecModel::from(vec![allowed])),
         },
+    ]))
+}
+
+/// Made-up streams of a game: one without a title, one with a name that is too long.
+pub fn streams() -> ModelRc<StreamLook> {
+    let one = |name: &str, title: &str, meta: &str| StreamLook {
+        name: name.into(),
+        title: title.into(),
+        meta: meta.into(),
+        link: format!("https://live.example.com/{}", name.replace(' ', "").to_lowercase()).into(),
+        ..Default::default()
+    };
+    ModelRc::new(VecModel::from(vec![
+        one("Lantern Lena", "First time playing, no hints please!", "1.2k viewers"),
+        one(
+            "Trailmix",
+            "Every achievement, day 12 of a very long way round to the last one",
+            "312 viewers  ·  Deutsch",
+        ),
+        one("The Slow and Quiet Sunday Morning Company", "", "1 viewer"),
     ]))
 }
 

@@ -1,0 +1,154 @@
+// Who is streaming a game right now: a card for each, on a desk, in a hand and on a TV.
+// An app gives what it knows of them and opens the one that is pressed. (Twitch lets no
+// player but its own play them, so none plays here.)
+import { Theme } from "theme.slint";
+import { Marquee, Press } from "widgets.slint";
+
+export struct StreamLook {
+    // The channel, and what they call the stream (anybody's words, may be "").
+    name: string,
+    title: string,
+    // How many watch it, and its language where that is worth saying.
+    meta: string,
+    picture: image,
+    // There is a picture. Until there is, its place is kept.
+    pictured: bool,
+    // The stream's page.
+    link: string,
+}
+
+// What is said above them, on every layout, and what a page needs to know of them.
+export global StreamWords {
+    // The name of the part of a page they are in.
+    out property <string> live: @tr("Live");
+    out property <string> title: @tr("Live now on Twitch");
+    out property <string> note: @tr("Each opens on Twitch. Nobody at Crumpet chooses or checks them.");
+    // How high a TV's card is, as so many of its `u`: a page scrolls to one by it.
+    out property <float> tv-tall: 88;
+    // What pressing one does, for a screen reader.
+    public pure function watch(name: string) -> string { return @tr("Watch {} on Twitch", name); }
+    public pure function about(stream: StreamLook) -> string { return stream.meta + (stream.title != "" ? ". " + stream.title : ""); }
+}
+
+component StreamPicture inherits Rectangle {
+    in property <StreamLook> stream;
+    in property <length> mark: 28px;
+    background: Theme.surface-2;
+    clip: true;
+    if root.stream.pictured : Image { width: parent.width; height: parent.height; source: root.stream.picture; image-fit: contain; accessible-role: none; }
+    if !root.stream.pictured : Text { text: "▶"; color: Theme.text-dim; font-size: root.mark; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+}
+
+// The red dot of something live, and how many watch.
+component StreamMeta inherits HorizontalLayout {
+    in property <string> text;
+    in property <length> font-size: Theme.text-small;
+    spacing: root.font-size / 2;
+    VerticalLayout {
+        alignment: center;
+        Rectangle { width: root.font-size * 0.6; height: self.width; border-radius: self.width / 2; background: Theme.bad; }
+    }
+    Text { text: root.text; color: Theme.text-dim; font-size: root.font-size; overflow: elide; horizontal-stretch: 1; accessible-role: none; }
+}
+
+// For a mouse, a finger and the Tab key: as many beside each other as fit, up to four.
+export component StreamCards inherits Rectangle {
+    in property <[StreamLook]> streams;
+    callback clicked(int);
+    property <length> gap: 12px;
+    property <int> across: max(1, min(4, floor((root.width + root.gap) / 232px)));
+    property <length> wide: (root.width - (root.across - 1) * root.gap) / root.across;
+    property <length> picture-tall: root.wide * 248 / 440;
+    property <length> words-tall: sample.preferred-height;
+    property <length> tall: root.picture-tall + root.words-tall;
+    height: max(0px, ceil(root.streams.length / root.across) * (root.tall + root.gap) - root.gap);
+    // Three lines of words, measured, as large as the person reads them.
+    sample := VerticalLayout {
+        visible: false;
+        padding: 10px;
+        padding-top: 8px;
+        spacing: 3px;
+        Text { text: "Ag"; font-size: Theme.text-label; font-weight: 700; accessible-role: none; } // (not shown)
+        Text { text: "Ag"; font-size: Theme.text-small; accessible-role: none; } // (not shown)
+        Text { text: "Ag"; font-size: Theme.text-small; accessible-role: none; } // (not shown)
+    }
+    for stream[i] in root.streams : Rectangle {
+        x: Math.mod(i, root.across) * (root.wide + root.gap);
+        y: floor(i / root.across) * (root.tall + root.gap);
+        width: root.wide;
+        height: root.tall;
+        border-radius: Theme.corner-large;
+        background: touch.has-hover ? Theme.surface-2 : Theme.surface;
+        clip: true;
+        accessible-role: button;
+        accessible-label: StreamWords.watch(stream.name);
+        accessible-description: StreamWords.about(stream);
+        accessible-action-default => { root.clicked(i); }
+        StreamPicture { y: 0; height: root.picture-tall; stream: stream; }
+        VerticalLayout {
+            y: root.picture-tall;
+            height: root.words-tall;
+            padding: 10px;
+            padding-top: 8px;
+            spacing: 3px;
+            alignment: start;
+            Text { text: stream.name; color: Theme.text; font-size: Theme.text-label; font-weight: 700; overflow: elide; accessible-role: none; }
+            Text { text: stream.title; color: Theme.text; font-size: Theme.text-small; overflow: elide; accessible-role: none; }
+            StreamMeta { text: stream.meta; }
+        }
+        // (Over the picture, whose corners the card cuts.)
+        Rectangle { border-radius: Theme.corner-large; border-width: 1px; border-color: Theme.stroke; }
+        touch := Press {
+            ring-radius: Theme.corner-large;
+            ring-inside: true;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(i); }
+        }
+    }
+}
+
+// For a remote, seen from across a room: two beside each other, the picture at the left.
+// Whoever holds it moves among them, and says which one the remote is on.
+export component TvStreamCards inherits Rectangle {
+    // The size everything on a TV is a multiple of.
+    in property <length> u: 1px;
+    in property <[StreamLook]> streams;
+    // The one the remote is on, or -1.
+    in property <int> focused: -1;
+    // The number a screen reader finds that one by (`accessible-item-index`), or -1.
+    in property <int> told: -1;
+    property <length> row-tall: root.card-tall + 8 * root.u;
+    property <length> card-tall: StreamWords.tv-tall * root.u;
+    callback clicked(int);
+    height: ceil(root.streams.length / 2) * root.row-tall;
+    for stream[i] in root.streams : card := Rectangle {
+        property <bool> on: root.focused == i;
+        x: Math.mod(i, 2) * (root.width + 8 * root.u) / 2;
+        y: floor(i / 2) * root.row-tall;
+        width: (root.width - 8 * root.u) / 2;
+        height: root.card-tall;
+        border-radius: 8 * root.u;
+        background: self.on ? Theme.surface-2 : Theme.surface;
+        border-width: self.on ? 2.5 * root.u : Theme.high-contrast ? 1 * root.u : 0;
+        border-color: self.on ? Theme.focus : Theme.edge;
+        accessible-role: button;
+        accessible-label: StreamWords.watch(stream.name);
+        accessible-description: StreamWords.about(stream);
+        accessible-item-index: self.on ? root.told : -1;
+        accessible-action-default => { root.clicked(i); }
+        TouchArea { clicked => { root.clicked(i); } }
+        HorizontalLayout {
+            padding: 7 * root.u;
+            spacing: 10 * root.u;
+            StreamPicture { width: 131 * root.u; border-radius: 5 * root.u; stream: stream; mark: 18 * root.u; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 3 * root.u;
+                horizontal-stretch: 1;
+                Marquee { text: stream.name; font-size: 13 * root.u; font-weight: 700; active: card.on; ground: card.background; }
+                if stream.title != "" : Marquee { text: stream.title; font-size: 11 * root.u; active: card.on; ground: card.background; }
+                StreamMeta { text: stream.meta; font-size: 10 * root.u; }
+            }
+        }
+    }
+}
