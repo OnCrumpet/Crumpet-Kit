@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard, WhereRow } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard, WhereRow, SignInPanel, SignInWords } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -53,6 +53,47 @@ export component Trial inherits Window {
             action: "Find something";
             by-keys: root.by-keys;
             acted => { root.found += 1; }
+        }
+    }
+}
+
+// A sign-in under way, as a TV, a desk and a phone show it.
+export component SigningIn inherits Window {
+    preferred-width: 960px;
+    preferred-height: 540px;
+    background: Theme.bg;
+    in property <bool> tv;
+    in property <bool> narrow;
+    in property <bool> handheld;
+    in property <bool> alone;
+    in property <bool> can-here: true;
+    in property <bool> by-keys;
+    in property <image> code;
+    in property <string> letters;
+    in property <string> lines;
+    out property <int> here;
+    out property <int> stopped;
+    // (A page that waits for nothing: what comes with the keyboard comes after it.)
+    in property <bool> away;
+    VerticalLayout {
+        padding: 24px;
+        alignment: start;
+        if !root.away : SignInPanel {
+            tv: root.tv;
+            narrow: root.narrow;
+            handheld: root.handheld;
+            alone: root.alone;
+            can-here: root.can-here;
+            by-keys: root.by-keys;
+            code: root.code;
+            page: "example.com/signin";
+            letters: root.letters;
+            lines: root.lines;
+            note: root.handheld ? SignInWords.sealed-handheld : SignInWords.sealed-tv;
+            about: root.alone ? "No other device can reach this one." : "";
+            stop-name: "Stop waiting for the shop";
+            here => { root.here += 1; }
+            stop => { root.stopped += 1; }
         }
     }
 }

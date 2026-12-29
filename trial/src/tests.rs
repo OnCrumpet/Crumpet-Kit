@@ -1,4 +1,4 @@
-use crate::{Covers, Pictures, Places, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Covers, Pictures, Places, Reach, SigningIn, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -337,6 +337,89 @@ fn the_button_of_an_empty_page_has_the_keyboard_when_got_about_by_keys() {
         assert!(ElementHandle::find_by_accessible_label(&trial, "Find something").next().is_some());
         enter(&trial);
         assert_eq!(trial.get_found(), i32::from(by_keys), "by keys: {by_keys}");
+    }
+}
+
+/// A sign-in on another device: the code, the letters and what is waited for are all in
+/// sight, on a TV beside the buttons, and each button does what it says.
+#[test]
+fn a_sign_in_under_way_is_all_in_sight() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = SigningIn::new().unwrap();
+    window.show().unwrap();
+    let there = |label: &str| ElementHandle::find_by_accessible_label(&window, label).next();
+    let place = |label: &str| {
+        let one = there(label).unwrap_or_else(|| panic!("no {label:?} in the window"));
+        (one.absolute_position(), one.size())
+    };
+    const CODE: &str = "QR code to scan with your phone's camera";
+    const LETTERS: &str = "Sign-in code KFRW-7TQ2-9MZH-X4CD";
+    // Before there is a code, there are no letters to enter either.
+    settle();
+    assert!(there("One moment…").is_some() && there(LETTERS).is_none());
+    window.set_code(crate::code());
+    window.set_letters("KFRW-7TQ2-9MZH-X4CD".into());
+    window.set_lines("KFRW-7TQ2-\n9MZH-X4CD".into());
+    let waits = "Waiting for you. This page updates by itself.";
+    let how = "Scan this with your phone, or open example.com/signin and enter this code:";
+    for (tv, narrow, width, height) in
+        [(true, false, 960.0, 540.0), (false, false, 760.0, 720.0), (false, true, 360.0, 780.0)]
+    {
+        window.set_tv(tv);
+        window.set_narrow(narrow);
+        window.window().set_size(slint::LogicalSize::new(width, height));
+        settle();
+        let here = ["Sign in on this TV", "Stop waiting for the shop", CODE, LETTERS, waits, how];
+        for label in here {
+            let (at, size) = place(label);
+            assert!(at.x >= 0.0 && at.x + size.width <= width, "{label:?} at {width} wide");
+            assert!(at.y >= 0.0 && at.y + size.height <= height, "{label:?} at {height} high");
+        }
+        let (code, letters, stop) = (place(CODE), place(LETTERS), place("Stop waiting for the shop"));
+        assert_eq!(letters.0.x > code.0.x + code.1.width, !narrow, "beside the code, or under it");
+        assert_eq!(letters.0.y > code.0.y + code.1.height, narrow);
+        assert_eq!(stop.0.x + stop.1.width < code.0.x, tv, "on a TV what is pressed is on the left");
+        assert_eq!(stop.0.y > code.0.y + code.1.height, !tv);
+    }
+    let press = |label: &str| there(label).unwrap().invoke_accessible_default_action();
+    press("Sign in on this TV");
+    assert_eq!((window.get_here(), window.get_stopped()), (1, 0));
+    press("Stop waiting for the shop");
+    assert_eq!((window.get_here(), window.get_stopped()), (1, 1));
+    // Where no other device can be used, no code is shown that would lead nowhere.
+    window.set_handheld(true);
+    window.set_alone(true);
+    for (tv, narrow) in [(true, false), (false, false), (false, true)] {
+        window.set_tv(tv);
+        window.set_narrow(narrow);
+        settle();
+        assert!(there(CODE).is_none() && there(LETTERS).is_none(), "tv {tv}, narrow {narrow}");
+    }
+    assert!(there("No other device can reach this one.").is_some() && there("Sign in on this handheld").is_some());
+}
+
+/// Got about by a remote, the first button of a sign-in has the keyboard as it comes: the
+/// one that signs in here, or where there is none the one that stops it.
+#[test]
+fn a_sign_in_takes_the_keyboard_as_it_comes_when_got_about_by_keys() {
+    i_slint_backend_testing::init_no_event_loop();
+    for (by_keys, can_here, came) in [(true, true, (1, 0)), (true, false, (0, 1)), (false, true, (0, 0))] {
+        let window = SigningIn::new().unwrap();
+        window.set_tv(true);
+        window.set_by_keys(by_keys);
+        window.set_can_here(can_here);
+        window.set_away(true);
+        window.show().unwrap();
+        settle();
+        window.set_away(false);
+        settle();
+        // (A window makes what is behind an `if` when it is next looked through.)
+        assert!(ElementHandle::find_by_accessible_label(&window, "Stop waiting for the shop").next().is_some());
+        let text: slint::SharedString = Key::Return.into();
+        window.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        window.window().dispatch_event(WindowEvent::KeyReleased { text });
+        settle();
+        assert_eq!((window.get_here(), window.get_stopped()), came, "by keys: {by_keys}, here: {can_here}");
     }
 }
 
