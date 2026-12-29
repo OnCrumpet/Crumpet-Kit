@@ -4,6 +4,17 @@
  "Access": "Accès",
  "Clear search": "Effacer la recherche",
  "Download check": "Vérification du téléchargement",
+ "Ends in {n} day": [
+  "Encore {n} jour",
+  "Encore {n} jours"
+ ],
+ "Ends in {n} hour": [
+  "Encore {n} heure",
+  "Encore {n} heures"
+ ],
+ "Ends within the hour": "Moins d’une heure",
+ "Free": "Gratuit",
+ "Free for a limited time": "Gratuit pour une durée limitée",
  "How it is built": "Comment elle est construite",
  "Less info": "Moins d’infos",
  "More info": "Plus d’infos",
@@ -21,12 +32,14 @@
  "Scroll right": "Faire défiler vers la droite",
  "Search": "Rechercher",
  "Search apps": "Rechercher des applications",
+ "See all {}": "Voir les {}",
  "Sign in on this TV": "Se connecter sur ce téléviseur",
  "Sign in on this handheld": "Se connecter sur cette console portable",
  "Sign in to GitHub": "Se connecter à GitHub",
  "Sign-in code {}": "Code de connexion {}",
  "Stop waiting": "Ne plus attendre",
  "Updates": "Mises à jour",
+ "Usually paid, and yours to keep once you have them": "Payants d’habitude, et à vous une fois obtenus",
  "Usually {}": "Prix habituel : {}",
  "Waiting for you. This page updates by itself.": "En attente. Cette page se met à jour toute seule.",
  "What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.": "Ce que votre téléphone envoie est scellé avec une clé tirée de ce code, que seul ce téléviseur possède : ne le saisissez nulle part ailleurs. Les deux doivent être sur le même réseau domestique.",

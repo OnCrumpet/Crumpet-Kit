@@ -4,6 +4,17 @@
  "Access": "Zugriff",
  "Clear search": "Suche löschen",
  "Download check": "Download-Prüfung",
+ "Ends in {n} day": [
+  "Noch {n} Tag",
+  "Noch {n} Tage"
+ ],
+ "Ends in {n} hour": [
+  "Noch {n} Stunde",
+  "Noch {n} Stunden"
+ ],
+ "Ends within the hour": "Noch unter 1 Stunde",
+ "Free": "Kostenlos",
+ "Free for a limited time": "Für kurze Zeit kostenlos",
  "How it is built": "Wie sie gebaut wird",
  "Less info": "Weniger Infos",
  "More info": "Mehr Infos",
@@ -21,12 +32,14 @@
  "Scroll right": "Nach rechts blättern",
  "Search": "Suchen",
  "Search apps": "Apps suchen",
+ "See all {}": "Alle {} ansehen",
  "Sign in on this TV": "Auf diesem Fernseher anmelden",
  "Sign in on this handheld": "Auf diesem Handheld anmelden",
  "Sign in to GitHub": "Bei GitHub anmelden",
  "Sign-in code {}": "Anmeldecode {}",
  "Stop waiting": "Nicht mehr warten",
  "Updates": "Updates",
+ "Usually paid, and yours to keep once you have them": "Sonst kostenpflichtig, und einmal geholt gehören sie dir",
  "Usually {}": "Normalpreis: {}",
  "Waiting for you. This page updates by itself.": "Wartet auf dich. Diese Seite aktualisiert sich von selbst.",
  "What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.": "Was dein Handy sendet, ist mit einem Schlüssel aus diesem Code versiegelt, den nur dieser Fernseher hat: Gib ihn nirgendwo anders ein. Beide müssen im selben Heimnetz sein.",

@@ -5,6 +5,9 @@
   "Access",
   "Clear search",
   "Download check",
+  "Ends within the hour",
+  "Free",
+  "Free for a limited time",
   "How it is built",
   "Less info",
   "More info",
@@ -21,12 +24,14 @@
   "Scroll right",
   "Search",
   "Search apps",
+  "See all {}",
   "Sign in on this TV",
   "Sign in on this handheld",
   "Sign in to GitHub",
   "Sign-in code {}",
   "Stop waiting",
   "Updates",
+  "Usually paid, and yours to keep once you have them",
   "Usually {}",
   "Waiting for you. This page updates by itself.",
   "What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.",
@@ -35,6 +40,14 @@
   "Worth knowing"
  ],
  "counted": [
+  [
+   "Ends in {n} day",
+   "Ends in {n} days"
+  ],
+  [
+   "Ends in {n} hour",
+   "Ends in {n} hours"
+  ],
   [
    "{n} protection",
    "{n} protections"
