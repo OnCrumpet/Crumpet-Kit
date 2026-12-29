@@ -160,9 +160,14 @@ export component Places inherits Window {
     in property <image> logo;
     in property <bool> tv;
     in property <int> on: -1;
+    // What a TV's page delegates its own focus to.
+    in property <int> told: -1;
     in property <length> font: Theme.text-label;
     out property <int> pressed: -1;
     out property <int> presses;
+    // What is not certain is written in this, and what pressing does in that.
+    out property <color> of-doubt: Theme.warn;
+    out property <color> of-action: Theme.accent;
     preferred-width: 520px;
     preferred-height: 460px;
     VerticalLayout {
@@ -171,7 +176,7 @@ export component Places inherits Window {
         alignment: start;
         WhereRow { name: "Jellyfin at home"; initials: "J"; tint: #6a4d91; how: "In your own library"; action: "Open"; best: true; tv: root.tv; focused: root.on == 0; font-size: root.font; clicked => { root.pressed = 0; root.presses += 1; } }
         WhereRow { name: "Netflix"; logo: root.logo; how: "With a subscription"; action: "Open"; tv: root.tv; focused: root.on == 1; font-size: root.font; clicked => { root.pressed = 1; root.presses += 1; } }
-        WhereRow { name: "Apple TV"; initials: "AT"; tint: #2f7ec4; how: "Rent from €3.99"; unsure: "It may not be there in your country."; action: "Search there"; tv: root.tv; focused: root.on == 2; font-size: root.font; clicked => { root.pressed = 2; root.presses += 1; } }
+        WhereRow { name: "Apple TV"; initials: "AT"; tint: #2f7ec4; how: "Rent from €3.99"; unsure: "It may not be there in your country."; action: "Search there"; tv: root.tv; focused: root.on == 2; told-as: root.told; font-size: root.font; clicked => { root.pressed = 2; root.presses += 1; } }
         WhereRow { name: "A cinema"; initials: "C"; tint: #719300; how: "Shown there in June"; tv: root.tv; focused: root.on == 3; font-size: root.font; clicked => { root.pressed = 3; root.presses += 1; } }
     }
 }

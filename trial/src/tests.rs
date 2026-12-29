@@ -653,10 +653,63 @@ fn a_place_says_how_and_is_pressed_only_where_it_leads_somewhere() {
         press(places.window(), Key::Return);
         assert_eq!((places.get_pressed(), places.get_presses()), (on, 2 + on));
     }
-    // (The one that leads nowhere is passed over.)
+    // (The one that leads nowhere is passed over: after the last comes the first again.)
     press(places.window(), Key::Tab);
     press(places.window(), Key::Return);
-    assert_ne!(places.get_pressed(), 3);
+    assert_eq!((places.get_pressed(), places.get_presses()), (0, 5));
+}
+
+/// Pressed by a pointer once for each click, and by a key that is held down only once.
+#[test]
+fn a_place_is_pressed_by_a_pointer_and_once_by_a_held_key() {
+    i_slint_backend_testing::init_no_event_loop();
+    let places = Places::new().unwrap();
+    places.show().unwrap();
+    settle();
+    let click = |name: &str| {
+        let place = ElementHandle::find_by_accessible_label(&places, name).next().unwrap();
+        let (at, size) = (place.absolute_position(), place.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        let button = slint::platform::PointerEventButton::Left;
+        places.window().dispatch_event(WindowEvent::PointerMoved { position });
+        places.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        places.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        settle();
+    };
+    click("Netflix");
+    assert_eq!((places.get_pressed(), places.get_presses()), (1, 1));
+    click("A cinema");
+    assert_eq!(places.get_presses(), 1, "it leads nowhere");
+
+    press(places.window(), Key::Tab);
+    let text: slint::SharedString = Key::Return.into();
+    places.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    for _ in 0..5 {
+        places.window().dispatch_event(WindowEvent::KeyPressRepeated { text: text.clone() });
+    }
+    places.window().dispatch_event(WindowEvent::KeyReleased { text });
+    assert_eq!(places.get_presses(), 2, "held down");
+}
+
+/// A page has a screen reader say the place the remote is on by the number it gave that place.
+#[test]
+fn only_the_place_the_remote_is_on_has_the_pages_number() {
+    i_slint_backend_testing::init_no_event_loop();
+    let places = Places::new().unwrap();
+    places.set_tv(true);
+    places.set_told(7);
+    places.show().unwrap();
+    settle();
+    let number = || {
+        let place = ElementHandle::find_by_accessible_label(&places, "Apple TV").next().unwrap();
+        place.accessible_item_index()
+    };
+    let away = number();
+    places.set_on(2);
+    assert_eq!(number(), Some(7));
+    places.set_on(1);
+    assert_eq!(number(), away);
+    assert_ne!(away, Some(7));
 }
 
 /// On a TV the page has the keyboard: a place never takes it.
@@ -672,35 +725,67 @@ fn a_place_on_a_tv_leaves_the_keyboard_to_the_page() {
     assert_eq!(places.get_presses(), 0);
 }
 
-/// Drawn wide, narrow and on a TV: a service's wide logo is shown whole, and the one the
-/// remote is on stands out.
+/// Drawn wide, narrow and on a TV: a service's wide logo is shown whole, the one the remote
+/// is on stands out from the others and from itself, and what is not certain is written on it.
 #[test]
 fn a_place_is_drawn_with_its_logo_whole() {
+    const HIGH: usize = 460;
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Drawn(window.clone()))).unwrap();
     let places = Places::new().unwrap();
     places.set_logo(colour(229, 9, 20, 300, 80));
     places.show().unwrap();
     let red = Rgb8Pixel::new(229, 9, 20);
+    let draw = |wide: usize| {
+        window.set_size(PhysicalSize::new(wide as u32, HIGH as u32));
+        window.request_redraw();
+        // (Its colours change over a moment.)
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        slint::platform::update_timers_and_animations();
+        let mut seen = vec![Rgb8Pixel::default(); wide * HIGH];
+        assert!(window.draw_if_needed(|renderer| {
+            renderer.render(&mut seen, wide);
+        }));
+        seen
+    };
+    // Which lines of the picture two drawings differ in.
+    let differ = |one: &[Rgb8Pixel], other: &[Rgb8Pixel], wide: usize| -> Vec<usize> {
+        (0..HIGH).filter(|line| one[line * wide..][..wide] != other[line * wide..][..wide]).collect()
+    };
     for (name, wide, tv) in [("wide", 520, false), ("narrow", 330, false), ("tv", 520, true)] {
         places.set_tv(tv);
         places.set_on(if tv { 1 } else { -1 });
-        window.set_size(PhysicalSize::new(wide, 460));
-        let mut seen = vec![Rgb8Pixel::default(); wide as usize * 460];
-        assert!(window.draw_if_needed(|renderer| {
-            renderer.render(&mut seen, wide as usize);
-        }));
+        let seen = draw(wide);
         let of_logo: Vec<usize> = (0..seen.len()).filter(|at| seen[*at] == red).collect();
-        let across = |of: usize| of % wide as usize;
+        let across = |of: usize| of % wide;
         let (left, right) =
             (of_logo.iter().map(|at| across(*at)).min().unwrap(), of_logo.iter().map(|at| across(*at)).max().unwrap());
-        let high = of_logo.last().unwrap() / wide as usize - of_logo[0] / wide as usize + 1;
-        let shape = (right - left + 1) as f32 / high as f32;
+        let (top, bottom) = (of_logo[0] / wide, of_logo.last().unwrap() / wide);
+        let shape = (right - left + 1) as f32 / (bottom - top + 1) as f32;
         assert!((shape - 300.0 / 80.0).abs() < 0.3, "{name}: {shape}");
         if let Ok(folder) = std::env::var("PLACES_PPM") {
             let pixels: Vec<u8> = seen.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-            let ppm = [format!("P6 {wide} 460 255\n").as_bytes(), &pixels].concat();
+            let ppm = [format!("P6 {wide} {HIGH} 255\n").as_bytes(), &pixels].concat();
             std::fs::write(format!("{folder}/{name}.ppm"), ppm).unwrap();
+        }
+        if tv {
+            // Only that one is drawn otherwise once the remote has gone, and all round.
+            places.set_on(-1);
+            let lines = differ(&seen, &draw(wide), wide);
+            assert!(lines.first().is_some_and(|first| *first < top), "above the logo: {lines:?}");
+            assert!(lines.last().is_some_and(|last| *last > bottom), "and below it: {lines:?}");
+            assert!(lines.len() < 100, "one of them: {lines:?}");
+        }
+        if name == "wide" {
+            // The keyboard is seen to be on one, by a ring all round it.
+            window.dispatch_event(WindowEvent::WindowActiveChanged(true));
+            press(&window, Key::Tab);
+            let lines = differ(&seen, &draw(wide), wide);
+            assert!((40..90).contains(&lines.len()), "one of them has the keyboard: {lines:?}");
+        }
+        for (what, of) in [("doubt", places.get_of_doubt()), ("action", places.get_of_action())] {
+            let of = of.to_argb_u8();
+            assert!(seen.contains(&Rgb8Pixel::new(of.red, of.green, of.blue)), "{name}: the {what} is written on it");
         }
     }
 }

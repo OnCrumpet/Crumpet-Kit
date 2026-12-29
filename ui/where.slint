@@ -30,8 +30,7 @@ export component WhereRow inherits Rectangle {
     callback clicked;
     property <bool> can: root.action != "";
     out property <bool> has-focus: fs.has-focus;
-    // Where the keyboard or the remote is.
-    property <bool> lit: root.tv ? root.focused : fs.has-focus;
+    // The remote is here.
     property <bool> on-it: root.tv && root.focused;
     // The words stand beside the logo, and what pressing does at the end; with little room
     // (a phone, or large text) that goes under them.
@@ -49,7 +48,7 @@ export component WhereRow inherits Rectangle {
     // (What is unsure comes last: it is a sentence, with its own full stop.)
     accessible-description: root.how + (root.how != "" && root.can ? ". " : "") + root.action + (root.unsure != "" && (root.how != "" || root.can) ? ". " : "") + root.unsure;
     accessible-action-default => { if (root.can) { root.clicked(); } }
-    if root.lit && !root.tv : Rectangle {
+    if fs.has-focus && !root.tv : Rectangle {
         x: -3px;
         y: -3px;
         width: root.width + 6px;
