@@ -1,4 +1,4 @@
-use crate::{Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Covers, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -382,4 +382,105 @@ fn no_picture_loses_its_sides() {
     // Where there is room beside it: as wide as the art, and as high as the icon.
     assert_eq!([at(205, 40), at(280, 5), at(280, 74), at(354, 40)], [red, green, green, blue]);
     assert_eq!(at(365, 40), Rgb8Pixel::default());
+}
+
+fn colour(red: u8, green: u8, blue: u8, width: u32, height: u32) -> Image {
+    let mut art = SharedPixelBuffer::<Rgb8Pixel>::new(width, height);
+    art.make_mut_slice().fill(Rgb8Pixel::new(red, green, blue));
+    Image::from_rgb8(art)
+}
+
+/// A cover is pressed with the mouse, a key or a screen reader, once for each press, and
+/// says what it is.
+#[test]
+fn a_cover_is_pressed_once_and_says_what_it_is() {
+    i_slint_backend_testing::init_no_event_loop();
+    let covers = Covers::new().unwrap();
+    covers.show().unwrap();
+    settle();
+    let card = ElementHandle::find_by_accessible_label(&covers, "Middlemarch").next().unwrap();
+    assert_eq!(card.accessible_description().unwrap(), "George Eliot");
+    card.invoke_accessible_default_action();
+    assert_eq!(covers.get_pressed(), 0);
+
+    // Tab comes to the first, says so, and Return held down is one press.
+    let tab: slint::SharedString = Key::Tab.into();
+    covers.window().dispatch_event(WindowEvent::KeyPressed { text: tab.clone() });
+    covers.window().dispatch_event(WindowEvent::KeyReleased { text: tab.clone() });
+    covers.window().dispatch_event(WindowEvent::KeyPressed { text: tab.clone() });
+    covers.window().dispatch_event(WindowEvent::KeyReleased { text: tab });
+    settle();
+    assert_eq!(covers.get_reached(), 1);
+    let enter: slint::SharedString = Key::Return.into();
+    covers.window().dispatch_event(WindowEvent::KeyPressed { text: enter.clone() });
+    assert_eq!(covers.get_pressed(), 1);
+    covers.set_names(covers.get_names());
+    covers.window().dispatch_event(WindowEvent::KeyPressRepeated { text: enter.clone() });
+    covers.window().dispatch_event(WindowEvent::KeyReleased { text: enter });
+}
+
+/// On a TV the page has the keyboard: a card never takes it.
+#[test]
+fn a_cover_on_a_tv_leaves_the_keyboard_to_the_page() {
+    i_slint_backend_testing::init_no_event_loop();
+    let covers = Covers::new().unwrap();
+    covers.set_tv(true);
+    covers.show().unwrap();
+    settle();
+    for text in [Key::Tab, Key::Return] {
+        let text: slint::SharedString = text.into();
+        covers.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        covers.window().dispatch_event(WindowEvent::KeyReleased { text });
+    }
+    settle();
+    assert_eq!([covers.get_reached(), covers.get_pressed()], [-1, -1]);
+}
+
+/// A picture is asked for once its card is in view, and not before.
+#[test]
+fn a_cover_says_when_it_is_seen() {
+    i_slint_backend_testing::init_no_event_loop();
+    let covers = Covers::new().unwrap();
+    covers.set_in_view(false);
+    covers.show().unwrap();
+    settle();
+    let before = covers.get_seen();
+    covers.set_in_view(true);
+    settle();
+    assert_eq!(covers.get_seen(), before + 5);
+}
+
+/// The picture is drawn where there is one, whole where it is of another shape, and never
+/// for what is for adults.
+#[test]
+fn a_cover_shows_its_picture_and_hides_what_is_for_adults() {
+    const WIDE: usize = 1040;
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Drawn(window.clone()))).unwrap();
+    let covers = Covers::new().unwrap();
+    covers.show().unwrap();
+    window.set_size(PhysicalSize::new(WIDE as u32, 320));
+    let draw = |picture: Image| {
+        covers.set_picture(picture);
+        let mut seen = vec![Rgb8Pixel::default(); WIDE * 320];
+        assert!(window.draw_if_needed(|renderer| {
+            renderer.render(&mut seen, WIDE);
+        }));
+        seen
+    };
+    // The third and the fifth have the picture; the fifth is for adults. Cards of 148 px, 20
+    // apart, from 24 on; the cover is 222 px high.
+    let at = |seen: &[Rgb8Pixel], card: usize, down: usize| seen[(24 + down) * WIDE + 24 + card * 168 + 74];
+    let green = Rgb8Pixel::new(0, 255, 0);
+    let seen = draw(colour(0, 255, 0, 200, 300));
+    assert_eq!([at(&seen, 2, 20), at(&seen, 2, 110)], [green, green]);
+    assert!((0..222).all(|down| at(&seen, 4, down) != green));
+    // A square one stands in the middle, with ground above it.
+    let seen = draw(colour(0, 255, 0, 300, 300));
+    assert_eq!(at(&seen, 2, 110), green);
+    assert_ne!(at(&seen, 2, 20), green);
+    if let Ok(file) = std::env::var("COVERS_PPM") {
+        let pixels: Vec<u8> = seen.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        std::fs::write(file, [format!("P6 {WIDE} 320 255\n").as_bytes(), &pixels].concat()).unwrap();
+    }
 }

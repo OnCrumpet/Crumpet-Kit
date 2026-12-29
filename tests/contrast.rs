@@ -355,3 +355,13 @@ fn the_words_under_a_games_art_can_be_read() {
         assert!(ratio >= 4.5, "{name} on the foot under a game's art is {ratio:.2} to 1");
     }
 }
+
+/// The name of what has no picture is read on its cover, whatever colour that is made from.
+#[test]
+fn a_name_is_read_on_a_cover_of_any_colour() {
+    let covers = include_str!("../ui/covers.slint");
+    assert!(covers.contains("ground: root.tint.mix(#10131a, 0.4)"), "the ground is made another way: change this too");
+    let lightest = over((255, 255, 255), (0x10, 0x13, 0x1a), 0.4);
+    let ratio = contrast((255, 255, 255), lightest);
+    assert!(ratio >= 4.5, "white words on the lightest cover are {ratio:.2} to 1");
+}

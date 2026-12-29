@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -66,4 +66,44 @@ export component Pictures inherits Window {
     Whole { x: 0px; y: 0px; width: 100px; height: 100px; picture: root.picture; }
     AppIcon { x: 100px; y: 0px; size: 100px; icon: root.picture; }
     AppIcon { x: 200px; y: 0px; size: 80px; icon: root.picture; may-widen: true; }
+}
+
+// Covers of each shape, with and without a picture, beside each other.
+export component Covers inherits Window {
+    title: "Covers";
+    width: 1040px;
+    height: 320px;
+    background: Theme.bg;
+    in property <image> picture;
+    in property <bool> tv;
+    in property <int> on: -1;
+    in property <bool> in-view: true;
+    out property <int> pressed: -1;
+    out property <int> reached: -1;
+    out property <int> seen;
+    in property <[string]> names: ["Middlemarch", "The Strange Case of Dr Jekyll and Mr Hyde, with other stories nobody has the room to name", "Tower of God", "The Adventures of Sherlock Holmes", "For adults"];
+    HorizontalLayout {
+        padding: 24px;
+        spacing: 20px;
+        alignment: start;
+        for name[i] in root.names : VerticalLayout {
+            alignment: start;
+            card := CoverCard {
+                name: name;
+                note: i == 0 ? "George Eliot" : i == 1 ? "Robert Louis Stevenson" : i == 2 ? "Manhwa" : "";
+                shape: i == 3 ? 1 : 0.667;
+                tint: [#c64d71, #f2ca43, #3d7bc9, #0d740a, #6a4d91][i];
+                picture: i == 2 || i == 4 ? root.picture : @image-url("");
+                badge: i == 2 ? "3 new" : i == 0 ? "On your server" : "";
+                progress: i == 3 ? 0.4 : -1;
+                covered: i == 4;
+                tv: root.tv;
+                focused: root.on == i;
+                in-view: root.in-view;
+                clicked => { root.pressed = i; }
+                reached => { root.reached = i; }
+                seen => { root.seen += 1; }
+            }
+        }
+    }
 }
