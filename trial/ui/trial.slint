@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SignInPanel, SignInWords, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SignInPanel, SignInWords, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "@CrumpetKit";
 
 export { Gifts, Theme, Sounds, SystemKeyboard, Reach }
 
@@ -95,6 +95,46 @@ export component SigningIn inherits Window {
             here => { root.here += 1; }
             stop => { root.stopped += 1; }
         }
+// Who streams a game, as a desk or a phone and as a TV show it.
+export component Streams inherits Window {
+    preferred-width: 760px;
+    preferred-height: 720px;
+    background: Theme.bg;
+    in property <[StreamLook]> streams;
+    in property <int> focused: -1;
+    out property <int> pressed: -1;
+    out property <length> cards-tall: cards.height;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        StreamsHead { on: "Twitch"; and-on: "Kick"; }
+        cards := StreamCards { streams: root.streams; clicked(i) => { root.pressed = i; } }
+        TvStreamsHead { u: 1.2px; }
+        TvStreamCards { u: 1.2px; streams: root.streams; focused: root.focused; told: 7; clicked(i) => { root.pressed = 100 + i; } }
+    }
+}
+
+// The newest videos of a game, and what is asked before the first.
+export component Videos inherits Window {
+    preferred-width: 760px;
+    preferred-height: 860px;
+    background: Theme.bg;
+    in property <[StreamLook]> videos;
+    in property <[ToRead]> to-read;
+    out property <int> pressed: -1;
+    out property <string> opened;
+    out property <bool> agreed;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        VideosAsk { to-read: root.to-read; open(link) => { root.opened = link; } agreed => { root.agreed = true; } }
+        VideosHead { channel: "Example Games"; }
+        StreamCards { streams: root.videos; clicked(i) => { root.pressed = i; } }
+        TvVideosAsk { u: 1.2px; }
+        TvVideosHead { u: 1.2px; }
+        TvStreamCards { u: 1.2px; streams: root.videos; }
     }
 }
 

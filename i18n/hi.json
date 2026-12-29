@@ -2,8 +2,11 @@
  "A protection": "एक सुरक्षा",
  "A risk": "एक जोखिम",
  "Access": "पहुँच",
+ "Agree and show videos": "सहमत हों और वीडियो दिखाएँ",
  "Clear search": "खोज साफ़ करें",
  "Download check": "डाउनलोड की जाँच",
+ "Each opens on YouTube.": "हर वीडियो YouTube पर खुलता है।",
+ "Each opens where it is streamed. Nobody at Crumpet chooses or checks them.": "हर स्ट्रीम वहीं खुलती है जहाँ वह चल रही है। Crumpet में कोई इन्हें न चुनता है, न जाँचता है।",
  "Ends in {n} day": [
   "{n} दिन बाकी",
   "{n} दिन बाकी"
@@ -15,8 +18,11 @@
  "Ends within the hour": "एक घंटे के भीतर समाप्त",
  "Free": "मुफ़्त",
  "Free for a limited time": "सीमित समय के लिए मुफ़्त",
+ "From the channel {}. Each opens on YouTube.": "चैनल {} से। हर वीडियो YouTube पर खुलता है।",
  "How it is built": "यह कैसे बनता है",
  "Less info": "कम जानकारी",
+ "Live now on {}": "अभी {} पर लाइव",
+ "Live now on {} and {}": "अभी {} और {} पर लाइव",
  "More info": "और जानकारी",
  "New line": "नई पंक्ति",
  "One moment…": "एक पल…",
@@ -38,10 +44,13 @@
  "Sign in to GitHub": "GitHub में साइन इन करें",
  "Sign-in code {}": "साइन-इन कोड {}",
  "Stop waiting": "इंतज़ार बंद करें",
+ "The newest videos of whoever makes this can be shown here. Crumpet's server asks YouTube for them, and their pictures come from YouTube, which then learns this device's network address. By going on you agree to YouTube's terms of service. You can take that back below the videos.": "इसे बनाने वालों के नए वीडियो यहाँ दिखाए जा सकते हैं। Crumpet का सर्वर इन्हें YouTube से माँगता है, और इनकी तस्वीरें YouTube से आती हैं, जिससे उसे इस डिवाइस का नेटवर्क पता मिल जाता है। आगे बढ़ने पर आप YouTube की सेवा की शर्तों से सहमत होते हैं। वीडियो के नीचे आप यह सहमति वापस ले सकते हैं।",
  "Updates": "अपडेट",
  "Usually paid, and yours to keep once you have them": "आम तौर पर सशुल्क, और एक बार लेने पर आपके",
  "Usually {}": "सामान्य कीमत {}",
+ "Videos on YouTube": "YouTube पर वीडियो",
  "Waiting for you. This page updates by itself.": "आपका इंतज़ार है। यह पेज अपने-आप अपडेट होता है।",
+ "Watch {} on {}": "{} को {} पर देखें",
  "What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.": "आपका फ़ोन जो भेजता है वह इस कोड से बनी कुंजी से सील होता है, जो केवल इस टीवी के पास है: इसे कहीं और न डालें। दोनों एक ही घरेलू नेटवर्क पर होने चाहिए।",
  "What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.": "आपका फ़ोन जो भेजता है वह इस कोड से बनी कुंजी से सील होता है, जो केवल इस हैंडहेल्ड के पास है: इसे कहीं और न डालें। दोनों एक ही घरेलू नेटवर्क पर होने चाहिए।",
  "Working": "काम चल रहा है",
@@ -68,5 +77,9 @@
  "{n} to know": [
   "{n} जानने योग्य",
   "{n} जानने योग्य"
+ ],
+ "{n} viewer": [
+  "{n} दर्शक",
+  "{n} दर्शक"
  ]
 }

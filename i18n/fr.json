@@ -2,8 +2,11 @@
  "A protection": "Une protection",
  "A risk": "Un risque",
  "Access": "Accès",
+ "Agree and show videos": "Accepter et afficher les vidéos",
  "Clear search": "Effacer la recherche",
  "Download check": "Vérification du téléchargement",
+ "Each opens on YouTube.": "Chacune s’ouvre sur YouTube.",
+ "Each opens where it is streamed. Nobody at Crumpet chooses or checks them.": "Chacun s’ouvre là où il est diffusé. Personne chez Crumpet ne les choisit ni ne les vérifie.",
  "Ends in {n} day": [
   "Encore {n} jour",
   "Encore {n} jours"
@@ -15,8 +18,11 @@
  "Ends within the hour": "Moins d’une heure",
  "Free": "Gratuit",
  "Free for a limited time": "Gratuit pour une durée limitée",
+ "From the channel {}. Each opens on YouTube.": "De la chaîne {}. Chacune s’ouvre sur YouTube.",
  "How it is built": "Comment elle est construite",
  "Less info": "Moins d’infos",
+ "Live now on {}": "En direct sur {}",
+ "Live now on {} and {}": "En direct sur {} et {}",
  "More info": "Plus d’infos",
  "New line": "Nouvelle ligne",
  "One moment…": "Un instant…",
@@ -38,10 +44,13 @@
  "Sign in to GitHub": "Se connecter à GitHub",
  "Sign-in code {}": "Code de connexion {}",
  "Stop waiting": "Ne plus attendre",
+ "The newest videos of whoever makes this can be shown here. Crumpet's server asks YouTube for them, and their pictures come from YouTube, which then learns this device's network address. By going on you agree to YouTube's terms of service. You can take that back below the videos.": "Les dernières vidéos de ses créateurs peuvent être affichées ici. Le serveur de Crumpet les demande à YouTube, et leurs images viennent de YouTube, qui apprend alors l’adresse réseau de cet appareil. En continuant, vous acceptez les conditions d’utilisation de YouTube. Vous pouvez revenir dessus sous les vidéos.",
  "Updates": "Mises à jour",
  "Usually paid, and yours to keep once you have them": "Payants d’habitude, et à vous une fois obtenus",
  "Usually {}": "Prix habituel : {}",
+ "Videos on YouTube": "Vidéos sur YouTube",
  "Waiting for you. This page updates by itself.": "En attente. Cette page se met à jour toute seule.",
+ "Watch {} on {}": "Regarder {} sur {}",
  "What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.": "Ce que votre téléphone envoie est scellé avec une clé tirée de ce code, que seul ce téléviseur possède : ne le saisissez nulle part ailleurs. Les deux doivent être sur le même réseau domestique.",
  "What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.": "Ce que votre téléphone envoie est scellé avec une clé tirée de ce code, que seule cette console portable possède : ne le saisissez nulle part ailleurs. Les deux doivent être sur le même réseau domestique.",
  "Working": "En cours",
@@ -68,5 +77,9 @@
  "{n} to know": [
   "{n} à savoir",
   "{n} à savoir"
+ ],
+ "{n} viewer": [
+  "{n} spectateur",
+  "{n} spectateurs"
  ]
 }

@@ -1,4 +1,4 @@
-use crate::{Cards, Given, GivenTv, Pictures, Reach, SigningIn, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Cards, Given, GivenTv, Pictures, Reach, SigningIn, Sounds, Streams, SystemKeyboard, Theme, Trial, Videos};
 use crumpet_kit::around::{step, Place, Told, Way};
 use crumpet_kit::ui::{Gifts, Giveaway};
 use i_slint_backend_testing::{ElementHandle, ElementRoot};
@@ -425,6 +425,90 @@ fn a_sign_in_takes_the_keyboard_as_it_comes_when_got_about_by_keys() {
         settle();
         assert_eq!((window.get_here(), window.get_stopped()), came, "by keys: {by_keys}, here: {can_here}");
     }
+/// A global that an app may import is Kit's own compiled one, which knows no language of the
+/// app's: words in it would stay English on every screen. They belong in a component.
+#[test]
+fn nothing_an_app_reads_from_a_global_is_in_words() {
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
+    let mut globals = 0;
+    for file in std::fs::read_dir(ui).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension() != Some("slint".as_ref()) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+        for global in text.split("\nexport global ").skip(1) {
+            globals += 1;
+            let body = global.split("\n}").next().unwrap();
+            assert!(!body.contains("@tr("), "{}: {}", path.display(), body.lines().next().unwrap());
+        }
+    }
+    assert!(globals >= 4, "found only {globals}: are they written another way now?");
+}
+
+/// Who streams a game: each card says who, what and how many, opens its own stream, and
+/// on a TV the one the remote is on is the one a screen reader is told of.
+#[test]
+fn a_streams_card_opens_that_stream() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = Streams::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(760.0, 720.0));
+    window.set_streams(crate::streams());
+    let cards = |name: &str| -> Vec<ElementHandle> {
+        let service = if name == "Trailmix" { "Kick" } else { "Twitch" };
+        ElementHandle::find_by_accessible_label(&window, &format!("Watch {name} on {service}")).collect()
+    };
+    // The desk's first, then the TV's.
+    let [desk, tv] = &cards("Trailmix")[..] else { panic!("not one of each") };
+    assert!(desk.accessible_description().unwrap().starts_with("Kick  ·  312 viewers  ·  Deutsch. Every achievement"));
+    desk.invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 1);
+    tv.invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 101);
+    let quiet = &cards("The Slow and Quiet Sunday Morning Company")[0];
+    assert_eq!(quiet.accessible_description().unwrap(), "Twitch  ·  1 viewer", "no title, nothing said of one");
+
+    // On a TV the one the remote is on is the one a screen reader is told of, and only it.
+    let told = |name: &str| cards(name).iter().map(|card| card.accessible_item_index()).collect::<Vec<_>>();
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, None], [None, None]]);
+    window.set_focused(1);
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, None], [None, Some(7)]]);
+    window.set_focused(0);
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, Some(7)], [None, None]]);
+
+    // Three beside each other in a wide window, one below the other on a phone, and all
+    // of them inside what holds them.
+    let desk = |name: &str| (cards(name)[0].absolute_position(), cards(name)[0].size());
+    let (first, last) = (desk("Lantern Lena"), desk("The Slow and Quiet Sunday Morning Company"));
+    assert!(first.0.y == last.0.y && last.0.x > first.0.x);
+    window.window().set_size(slint::LogicalSize::new(380.0, 1600.0));
+    let (first, last) = (desk("Lantern Lena"), desk("The Slow and Quiet Sunday Morning Company"));
+    assert!(first.0.x == last.0.x && last.0.y > first.0.y + first.1.height);
+    let end = last.0.y + last.1.height - first.0.y;
+    assert!((end - window.get_cards_tall()).abs() < 1.0, "{end} of {}", window.get_cards_tall());
+}
+
+/// A video's card opens that video, its long name has two lines and a card no higher for
+/// it, and before the first each thing to agree to can be read.
+#[test]
+fn a_videos_card_opens_it_and_what_is_agreed_to_can_be_read_first() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = Videos::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(760.0, 860.0));
+    window.set_videos(crate::videos());
+    window.set_to_read(crate::to_read());
+    let found = |label: &str| ElementHandle::find_by_accessible_label(&window, label).collect::<Vec<_>>();
+    let cards = |name: &str| found(&format!("Watch {name} on YouTube"));
+    let long = "The way back down: every change in the winter update, and what comes after it";
+    assert_eq!(cards(long).len(), 2, "a desk's and a TV's");
+    cards(long)[0].invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 1);
+    assert_eq!(cards("Launch trailer")[0].size(), cards(long)[0].size());
+
+    found("Its privacy policy")[0].invoke_accessible_default_action();
+    assert_eq!((window.get_opened().as_str(), window.get_agreed()), ("https://example.com/privacy", false));
+    found("Agree and show videos")[0].invoke_accessible_default_action();
+    assert!(window.get_agreed());
 }
 
 /// What draws a window into memory, to look at its pixels.

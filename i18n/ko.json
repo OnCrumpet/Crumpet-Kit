@@ -2,8 +2,11 @@
  "A protection": "보호",
  "A risk": "위험",
  "Access": "접근",
+ "Agree and show videos": "동의하고 동영상 보기",
  "Clear search": "검색어 지우기",
  "Download check": "다운로드 확인",
+ "Each opens on YouTube.": "각 동영상은 YouTube에서 열립니다.",
+ "Each opens where it is streamed. Nobody at Crumpet chooses or checks them.": "각 방송은 방송 중인 곳에서 열립니다. Crumpet에서 고르거나 확인한 것이 아닙니다.",
  "Ends in {n} day": [
   "{n}일 남음"
  ],
@@ -13,8 +16,11 @@
  "Ends within the hour": "한 시간 안에 종료",
  "Free": "무료",
  "Free for a limited time": "기간 한정 무료",
+ "From the channel {}. Each opens on YouTube.": "채널: {}. 각 동영상은 YouTube에서 열립니다.",
  "How it is built": "빌드 방식",
  "Less info": "간단히",
+ "Live now on {}": "지금 {}에서 방송 중",
+ "Live now on {} and {}": "지금 {} 및 {}에서 방송 중",
  "More info": "자세히",
  "New line": "새 줄",
  "One moment…": "잠시만요…",
@@ -36,10 +42,13 @@
  "Sign in to GitHub": "GitHub에 로그인",
  "Sign-in code {}": "로그인 코드 {}",
  "Stop waiting": "기다리지 않기",
+ "The newest videos of whoever makes this can be shown here. Crumpet's server asks YouTube for them, and their pictures come from YouTube, which then learns this device's network address. By going on you agree to YouTube's terms of service. You can take that back below the videos.": "제작자의 최신 동영상을 여기에 표시할 수 있습니다. Crumpet 서버가 YouTube에 요청하고, 이미지는 YouTube에서 가져오므로 YouTube가 이 기기의 네트워크 주소를 알게 됩니다. 계속하면 YouTube 서비스 약관에 동의하게 됩니다. 동의는 동영상 아래에서 철회할 수 있습니다.",
  "Updates": "업데이트",
  "Usually paid, and yours to keep once you have them": "평소에는 유료이며, 받아 두면 내 것",
  "Usually {}": "정가 {}",
+ "Videos on YouTube": "YouTube 동영상",
  "Waiting for you. This page updates by itself.": "기다리고 있습니다. 이 페이지는 자동으로 업데이트됩니다.",
+ "Watch {} on {}": "{1}에서 {0} 보기",
  "What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.": "휴대폰이 보내는 내용은 이 코드로 만든 키로 봉인되며, 그 키는 이 TV에만 있습니다. 다른 곳에는 입력하지 마세요. 둘 다 같은 가정 내 네트워크에 있어야 합니다.",
  "What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.": "휴대폰이 보내는 내용은 이 코드로 만든 키로 봉인되며, 그 키는 이 휴대용 게임기에만 있습니다. 다른 곳에는 입력하지 마세요. 둘 다 같은 가정 내 네트워크에 있어야 합니다.",
  "Working": "작업 중",
@@ -62,5 +71,8 @@
  ],
  "{n} to know": [
   "참고 {n}개"
+ ],
+ "{n} viewer": [
+  "{n}명 시청 중"
  ]
 }
