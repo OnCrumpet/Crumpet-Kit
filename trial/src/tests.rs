@@ -1,6 +1,7 @@
-use crate::{Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Given, GivenTv, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
-use i_slint_backend_testing::ElementHandle;
+use crumpet_kit::ui::{Gifts, Giveaway};
+use i_slint_backend_testing::{ElementHandle, ElementRoot};
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Key, Platform, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, Image, PhysicalSize, PlatformError, Rgb8Pixel, SharedPixelBuffer};
@@ -382,4 +383,179 @@ fn no_picture_loses_its_sides() {
     // Where there is room beside it: as wide as the art, and as high as the icon.
     assert_eq!([at(205, 40), at(280, 5), at(280, 74), at(354, 40)], [red, green, green, blue]);
     assert_eq!(at(365, 40), Rgb8Pixel::default());
+}
+
+/// So many things given away, the first with an hour left and all with long names and prices.
+fn given_away(count: usize) -> slint::ModelRc<Giveaway> {
+    let one = |at: usize| Giveaway {
+        id: format!("id{at}").into(),
+        name: format!("Lantern Keepers of the Northern Shore, Part {at}").into(),
+        line: "Light the way home along a river that is longer every night, one lantern at a time.".into(),
+        store: "A Store With A Name".into(),
+        hue: 1,
+        was: "CDN$ 79.98".into(),
+        left_in: [2, 1, 1, 3][at.min(3)],
+        left: if at == 0 { 1 } else { 12 },
+        ..Default::default()
+    };
+    slint::ModelRc::new(slint::VecModel::from((0..count).map(one).collect::<Vec<_>>()))
+}
+
+type Box4 = (f32, f32, f32, f32);
+
+fn place(one: &ElementHandle) -> Box4 {
+    let (at, size) = (one.absolute_position(), one.size());
+    (at.x, at.y, at.x + size.width, at.y + size.height)
+}
+
+fn within(inner: Box4, outer: Box4) -> bool {
+    inner.0 >= outer.0 - 0.5 && inner.1 >= outer.1 - 0.5 && inner.2 <= outer.2 + 0.5 && inner.3 <= outer.3 + 0.5
+}
+
+/// Each says that it is free, what it usually costs and how long is left, and is chosen by
+/// its id; and all of them can be asked for where only some are shown.
+#[test]
+fn what_is_given_away_says_what_it_saves_and_until_when() {
+    i_slint_backend_testing::init_no_event_loop();
+    let page = Given::new().unwrap();
+    page.show().unwrap();
+    assert_eq!(page.get_needs(), 0.0, "no room is taken where nothing is given away");
+    page.set_games(given_away(8));
+    settle();
+    let named = |label: &str| ElementHandle::find_by_accessible_label(&page, label).next();
+    let first = named("Lantern Keepers of the Northern Shore, Part 0").unwrap();
+    let said = first.accessible_description().unwrap();
+    assert_eq!(said, "Free. Usually CDN$ 79.98. Ends in 1 hour. A Store With A Name");
+    let third = named("Lantern Keepers of the Northern Shore, Part 2").unwrap();
+    assert!(third.accessible_description().unwrap().contains("Ends in 12 days"));
+    third.invoke_accessible_default_action();
+    assert_eq!(page.get_chosen(), "id2");
+    first.invoke_accessible_default_action();
+    assert_eq!(page.get_chosen(), "id0");
+    named("See all 8").unwrap().invoke_accessible_default_action();
+    assert_eq!(page.get_all_asked(), 1);
+    // All of them are there: nothing more to see.
+    page.set_games(given_away(4));
+    settle();
+    assert!(named("Lantern Keepers of the Northern Shore, Part 3").is_some());
+    assert!(ElementHandle::find_by_element_type_name(&page, "ChoiceChip").next().is_none());
+}
+
+/// "Ends within the hour" as long as a language makes it.
+const LONG_TIME: &str = "Noch unter 1 Stunde";
+
+/// Has it room for the longest words, drawn no smaller than 0.72 of this size? (Each letter is
+/// half as wide as it is high here, and the clock before them takes 1.4 of the height.)
+fn is_whole(time: &ElementHandle, size: f32) -> bool {
+    let words = LONG_TIME.chars().count() as f32 * 0.5 + 1.4;
+    time.size().width + 0.5 >= words * size * 0.72
+}
+
+/// Is all that is said of one of them inside it, and the time not cut short?
+fn words_are_within(one: &ElementHandle, what: &str) {
+    let mine = place(one);
+    let parts = |of: &ElementHandle, kind: &str| of.query_descendants().match_inherits(kind).find_all();
+    for part in ["Price", "TimeLeft", "FromStore", "Marquee"].iter().flat_map(|kind| parts(one, kind)) {
+        assert!(within(place(&part), mine), "{what}: {:?} in {mine:?}", place(&part));
+    }
+    // In each of these the last is drawn, and those before it measure.
+    for price in parts(one, "Price") {
+        for words in parts(parts(&price, "Cost").last().unwrap(), "Text") {
+            let label = words.accessible_label().unwrap_or_default();
+            assert!(within(place(&words), place(&price)), "{what}: {label:?} {:?} in {mine:?}", place(&words));
+        }
+    }
+    let times = parts(one, "TimeLeft");
+    assert_eq!(times.len(), 1, "{what}: how long is left");
+    assert!(is_whole(&times[0], 12.0), "{what}: {:?}", times[0].size());
+}
+
+/// However wide the page is and however many there are, each has a place of its own, inside
+/// the banner, and its words are inside that place.
+#[test]
+fn what_is_given_away_fits_on_every_page() {
+    i_slint_backend_testing::init_no_event_loop();
+    // How many are shown of so many, at each width.
+    let shown = |width: i32, count: usize| match width {
+        320 | 412 => count.min(4),
+        640 | 760 => [1, 2, 3, 4, 5, 5, 5, 5][count - 1],
+        900 | 1180 => count.min(4),
+        _ => [1, 2, 3, 4, 5, 5, 7, 7][count - 1],
+    };
+    for (width, compact) in
+        [(320, true), (412, true), (640, false), (760, false), (900, false), (1180, false), (1700, false)]
+    {
+        for count in 1..=8 {
+            let page = Given::new().unwrap();
+            page.set_compact(compact);
+            page.set_games(given_away(count));
+            page.global::<Gifts>().set_within_the_hour(LONG_TIME.into());
+            page.window().set_size(slint::LogicalSize::new(width as f32, 1400.0));
+            page.show().unwrap();
+            settle();
+            let what = format!("{count} on {width}");
+            let whole = (0.0, 0.0, width as f32, page.get_needs());
+            // (Not the one that only measures how high a line is.)
+            let all: Vec<ElementHandle> = ["GiftLead", "GiftLine"]
+                .iter()
+                .flat_map(|kind| page.root_element().query_descendants().match_inherits(*kind).find_all())
+                .filter(|one| one.accessible_label().is_some_and(|name| !name.is_empty()))
+                .collect();
+            assert_eq!(all.len(), shown(width, count), "{what}");
+            let more = page.root_element().query_descendants().match_inherits("ChoiceChip").find_all();
+            assert_eq!(!more.is_empty(), all.len() < count, "{what}: all of them can be asked for");
+            for (at, one) in all.iter().enumerate() {
+                let mine = place(one);
+                assert!(within(mine, whole), "{what}: {mine:?} in {whole:?}");
+                for other in &all[..at] {
+                    let other = place(other);
+                    let apart = mine.0 >= other.2 || other.0 >= mine.2 || mine.1 >= other.3 || other.1 >= mine.3;
+                    assert!(apart, "{what}: {mine:?} lies on {other:?}");
+                }
+                words_are_within(one, &what);
+            }
+        }
+    }
+}
+
+/// On a TV the one the remote is on is in sight whole, whichever it is and however large the
+/// text, and it alone is the one a screen reader is told of.
+#[test]
+fn on_a_tv_the_giveaway_the_remote_is_on_is_in_sight() {
+    i_slint_backend_testing::init_no_event_loop();
+    for (width, height, text) in [(1920.0, 1080.0, 1.0), (1280.0, 800.0, 1.0), (1920.0, 1080.0, 1.4)] {
+        for count in [1, 2, 3, 8] {
+            let tv = GivenTv::new().unwrap();
+            tv.set_text_size(text);
+            tv.set_games(given_away(count));
+            tv.global::<Gifts>().set_within_the_hour(LONG_TIME.into());
+            tv.window().set_size(slint::LogicalSize::new(width, height));
+            tv.show().unwrap();
+            for at in (0..count).chain((0..count).rev()) {
+                tv.set_at(at as i32);
+                settle();
+                let banner =
+                    tv.root_element().query_descendants().match_inherits("TvGiveawayBanner").find_first().unwrap();
+                let name = format!("Lantern Keepers of the Northern Shore, Part {at}");
+                let on = banner.query_descendants().match_inherits("TvGift").find_all();
+                let on =
+                    on.iter().find(|one| one.accessible_label().is_some_and(|label| label == name.as_str())).unwrap();
+                assert!(
+                    within(place(on), place(&banner)),
+                    "{at} of {count} on {width}: {:?} in {:?}",
+                    place(on),
+                    place(&banner)
+                );
+                let told = banner.query_descendants().match_inherits("TvGift").find_all();
+                let told: Vec<_> = told.iter().filter(|one| one.accessible_item_index() == Some(90)).collect();
+                assert_eq!(told.len(), 1, "one is told of");
+                assert_eq!(told[0].accessible_label().unwrap(), name.as_str());
+                for time in banner.query_descendants().match_inherits("TimeLeft").find_all() {
+                    assert!(is_whole(&time, 12.5 * height / 540.0 * text), "{:?} on {width}", time.size());
+                }
+                on.invoke_accessible_default_action();
+                assert_eq!(tv.get_chosen(), at as i32);
+            }
+        }
+    }
 }

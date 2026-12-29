@@ -4,6 +4,19 @@
  "Access": "Доступ",
  "Clear search": "Очистить поиск",
  "Download check": "Проверка загрузки",
+ "Ends in {n} day": [
+  "Ещё {n} день",
+  "Ещё {n} дня",
+  "Ещё {n} дней"
+ ],
+ "Ends in {n} hour": [
+  "Ещё {n} час",
+  "Ещё {n} часа",
+  "Ещё {n} часов"
+ ],
+ "Ends within the hour": "Меньше часа",
+ "Free": "Бесплатно",
+ "Free for a limited time": "Бесплатно ограниченное время",
  "How it is built": "Как оно собирается",
  "Less info": "Свернуть",
  "More info": "Подробнее",
@@ -15,8 +28,11 @@
  "Review process": "Процедура проверки",
  "Search": "Поиск",
  "Search apps": "Поиск приложений",
+ "See all {}": "Все {}",
  "Sign in to GitHub": "Войти в GitHub",
  "Updates": "Обновления",
+ "Usually paid, and yours to keep once you have them": "Обычно платно, а полученное остаётся у вас",
+ "Usually {}": "Обычная цена: {}",
  "Working": "Выполняется",
  "Worth knowing": "Стоит знать",
  "Write it on your phone": "Напишите на телефоне",

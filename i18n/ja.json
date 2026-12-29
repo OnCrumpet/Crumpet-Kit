@@ -4,6 +4,15 @@
  "Access": "アクセス",
  "Clear search": "検索を消去",
  "Download check": "ダウンロードの確認",
+ "Ends in {n} day": [
+  "あと {n} 日"
+ ],
+ "Ends in {n} hour": [
+  "あと {n} 時間"
+ ],
+ "Ends within the hour": "1 時間以内に終了",
+ "Free": "無料",
+ "Free for a limited time": "期間限定で無料",
  "How it is built": "ビルド方法",
  "Less info": "詳細を隠す",
  "More info": "詳細を表示",
@@ -15,8 +24,11 @@
  "Review process": "審査の仕組み",
  "Search": "検索",
  "Search apps": "アプリを検索",
+ "See all {}": "{} 件をすべて見る",
  "Sign in to GitHub": "GitHub にサインイン",
  "Updates": "アップデート",
+ "Usually paid, and yours to keep once you have them": "通常は有料。入手すればあなたのもの",
+ "Usually {}": "通常価格 {}",
  "Working": "処理中",
  "Worth knowing": "知っておくとよいこと",
  "Write it on your phone": "スマートフォンで入力",

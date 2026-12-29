@@ -4,6 +4,17 @@
  "Access": "पहुँच",
  "Clear search": "खोज साफ़ करें",
  "Download check": "डाउनलोड की जाँच",
+ "Ends in {n} day": [
+  "{n} दिन बाकी",
+  "{n} दिन बाकी"
+ ],
+ "Ends in {n} hour": [
+  "{n} घंटा बाकी",
+  "{n} घंटे बाकी"
+ ],
+ "Ends within the hour": "एक घंटे के भीतर समाप्त",
+ "Free": "मुफ़्त",
+ "Free for a limited time": "सीमित समय के लिए मुफ़्त",
  "How it is built": "यह कैसे बनता है",
  "Less info": "कम जानकारी",
  "More info": "और जानकारी",
@@ -15,8 +26,11 @@
  "Review process": "समीक्षा प्रक्रिया",
  "Search": "खोजें",
  "Search apps": "ऐप खोजें",
+ "See all {}": "सभी {} देखें",
  "Sign in to GitHub": "GitHub में साइन इन करें",
  "Updates": "अपडेट",
+ "Usually paid, and yours to keep once you have them": "आम तौर पर सशुल्क, और एक बार लेने पर आपके",
+ "Usually {}": "सामान्य कीमत {}",
  "Working": "काम चल रहा है",
  "Worth knowing": "जानने लायक",
  "Write it on your phone": "अपने फ़ोन पर लिखें",

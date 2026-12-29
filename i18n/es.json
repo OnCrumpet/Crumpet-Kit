@@ -4,6 +4,17 @@
  "Access": "Acceso",
  "Clear search": "Borrar búsqueda",
  "Download check": "Comprobación de la descarga",
+ "Ends in {n} day": [
+  "Termina en {n} día",
+  "Termina en {n} días"
+ ],
+ "Ends in {n} hour": [
+  "Termina en {n} hora",
+  "Termina en {n} horas"
+ ],
+ "Ends within the hour": "Menos de una hora",
+ "Free": "Gratis",
+ "Free for a limited time": "Gratis por tiempo limitado",
  "How it is built": "Cómo se compila",
  "Less info": "Menos info",
  "More info": "Más info",
@@ -15,8 +26,11 @@
  "Review process": "Proceso de revisión",
  "Search": "Buscar",
  "Search apps": "Buscar apps",
+ "See all {}": "Ver los {}",
  "Sign in to GitHub": "Iniciar sesión en GitHub",
  "Updates": "Actualizaciones",
+ "Usually paid, and yours to keep once you have them": "Normalmente de pago, y tuyos una vez que los tengas",
+ "Usually {}": "Precio habitual: {}",
  "Working": "Trabajando",
  "Worth knowing": "Conviene saberlo",
  "Write it on your phone": "Escríbelo en tu teléfono",
