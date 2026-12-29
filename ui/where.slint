@@ -1,0 +1,155 @@
+// One of the places something can be had: the person's own server, a service they pay for, a
+// shop. A film's or a show's page lists them, a book's and an album's can.
+import { Theme } from "theme.slint";
+import { AppIcon, Sounds, Reach } from "widgets.slint";
+
+// A place in a line: its logo and name, what it takes to have it there, and what pressing it
+// does. On a TV the page has the keyboard, and says which one the remote is on (`focused`).
+export component WhereRow inherits Rectangle {
+    in property <string> name;
+    // The service's own logo, which may be much wider than it is high; without one, a tile
+    // with the first letters of its name.
+    in property <image> logo;
+    in property <string> initials;
+    in property <color> tint;
+    // "With a subscription", "Rent from €3.99 · leaves on 3 January".
+    in property <string> how;
+    // What is not certain about it: "It may not have it in your country."
+    in property <string> unsure;
+    // What pressing it does, in a word or two: "Open", "Search there". Nothing leads there
+    // where it is empty, and it cannot be pressed.
+    in property <string> action;
+    // The best of them: the person's own.
+    in property <bool> best;
+    in property <bool> tv;
+    in property <bool> focused;
+    // Which highlight that is to a screen reader, by the number the page delegates its own to
+    // (`accessible-delegate-focus`), where there is a page that does.
+    in property <int> told-as: -1;
+    in property <length> font-size: Theme.text-label;
+    callback clicked;
+    property <bool> can: root.action != "";
+    out property <bool> has-focus: fs.has-focus;
+    // Where the keyboard or the remote is.
+    property <bool> lit: root.tv ? root.focused : fs.has-focus;
+    property <bool> on-it: root.tv && root.focused;
+    // The words stand beside the logo, and what pressing does at the end; with little room
+    // (a phone, or large text) that goes under them.
+    property <bool> narrow: root.width < 26 * root.font-size;
+    height: max(3.6 * root.font-size, inner.preferred-height);
+    border-radius: Theme.corner;
+    background: root.on-it || (press.has-hover && root.can) ? Theme.surface-2 : Theme.surface;
+    border-width: root.on-it ? 3px : root.best ? 2px : 1px;
+    border-color: root.on-it ? Theme.focus : root.best ? Theme.ok : Theme.stroke;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-enabled: root.can;
+    accessible-item-index: root.on-it ? root.told-as : -1;
+    accessible-label: root.name;
+    // (What is unsure comes last: it is a sentence, with its own full stop.)
+    accessible-description: root.how + (root.how != "" && root.can ? ". " : "") + root.action + (root.unsure != "" && (root.how != "" || root.can) ? ". " : "") + root.unsure;
+    accessible-action-default => { if (root.can) { root.clicked(); } }
+    if root.lit && !root.tv : Rectangle {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+        border-radius: Theme.corner + 3px;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+    fs := FocusScope {
+        // (A TV's page has the keyboard itself.)
+        enabled: root.can && !root.tv;
+        focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+        key-pressed(event) => {
+            // (One that is not enabled is still given the key where nothing else has it.)
+            if (root.can && !root.tv && (event.text == Key.Return || event.text == " ")) {
+                if (!event.repeat) {
+                    root.clicked();
+                }
+                return accept;
+            }
+            reject
+        }
+        press := TouchArea {
+            enabled: root.can;
+            mouse-cursor: root.can ? pointer : default;
+            clicked => {
+                if (!root.tv) {
+                    Sounds.play(1);
+                }
+                root.clicked();
+            }
+        }
+    }
+    inner := HorizontalLayout {
+        // (Placed by hand: how it is laid out goes by how wide the row is.)
+        x: 0px;
+        width: root.width;
+        padding: 0.7 * root.font-size;
+        padding-left: 0.9 * root.font-size;
+        padding-right: 0.9 * root.font-size;
+        spacing: 0.9 * root.font-size;
+        VerticalLayout {
+            alignment: center;
+            if root.logo.width > 0 : Rectangle {
+                width: 4.6 * root.font-size;
+                height: 2.2 * root.font-size;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.logo;
+                    image-fit: contain;
+                    horizontal-alignment: left;
+                    accessible-role: none;
+                }
+            }
+            if root.logo.width <= 0 : AppIcon { size: 2.2 * root.font-size; initials: root.initials; tint: root.tint; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 0.15 * root.font-size;
+            Text {
+                text: root.name;
+                color: Theme.text;
+                font-size: root.font-size;
+                font-weight: 700;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if root.how != "" : Text {
+                text: root.how;
+                color: root.best ? Theme.ok : Theme.text-dim;
+                font-size: 0.93 * root.font-size;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if root.unsure != "" : Text {
+                text: root.unsure;
+                color: Theme.warn;
+                font-size: 0.93 * root.font-size;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if root.narrow && root.can : Text {
+                text: root.action;
+                color: Theme.accent;
+                font-size: 0.93 * root.font-size;
+                font-weight: 600;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        if !root.narrow && root.can : Text {
+            text: root.action;
+            color: Theme.accent;
+            font-size: root.font-size;
+            font-weight: 600;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

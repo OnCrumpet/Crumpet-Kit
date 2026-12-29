@@ -1,4 +1,4 @@
-use crate::{Covers, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Covers, Pictures, Places, Reach, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -482,5 +482,89 @@ fn a_cover_shows_its_picture_and_hides_what_is_for_adults() {
     if let Ok(file) = std::env::var("COVERS_PPM") {
         let pixels: Vec<u8> = seen.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
         std::fs::write(file, [format!("P6 {WIDE} 320 255\n").as_bytes(), &pixels].concat()).unwrap();
+    }
+}
+
+fn press(window: &slint::Window, text: Key) {
+    let text: slint::SharedString = text.into();
+    window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    window.dispatch_event(WindowEvent::KeyReleased { text });
+}
+
+/// A place says to a screen reader all that is drawn on it, is pressed with the keyboard, and
+/// is no button where pressing it would do nothing.
+#[test]
+fn a_place_says_how_and_is_pressed_only_where_it_leads_somewhere() {
+    i_slint_backend_testing::init_no_event_loop();
+    let places = Places::new().unwrap();
+    places.show().unwrap();
+    settle();
+    let called = |name: &str| ElementHandle::find_by_accessible_label(&places, name).next().unwrap();
+    let apple = called("Apple TV");
+    assert_eq!(
+        apple.accessible_description().unwrap(),
+        "Rent from €3.99. Search there. It may not be there in your country."
+    );
+    apple.invoke_accessible_default_action();
+    assert_eq!((places.get_pressed(), places.get_presses()), (2, 1));
+    let cinema = called("A cinema");
+    assert_eq!(cinema.accessible_enabled(), Some(false));
+    cinema.invoke_accessible_default_action();
+    assert_eq!(places.get_presses(), 1);
+
+    for on in 0..3 {
+        press(places.window(), Key::Tab);
+        press(places.window(), Key::Return);
+        assert_eq!((places.get_pressed(), places.get_presses()), (on, 2 + on));
+    }
+    // (The one that leads nowhere is passed over.)
+    press(places.window(), Key::Tab);
+    press(places.window(), Key::Return);
+    assert_ne!(places.get_pressed(), 3);
+}
+
+/// On a TV the page has the keyboard: a place never takes it.
+#[test]
+fn a_place_on_a_tv_leaves_the_keyboard_to_the_page() {
+    i_slint_backend_testing::init_no_event_loop();
+    let places = Places::new().unwrap();
+    places.set_tv(true);
+    places.show().unwrap();
+    settle();
+    press(places.window(), Key::Tab);
+    press(places.window(), Key::Return);
+    assert_eq!(places.get_presses(), 0);
+}
+
+/// Drawn wide, narrow and on a TV: a service's wide logo is shown whole, and the one the
+/// remote is on stands out.
+#[test]
+fn a_place_is_drawn_with_its_logo_whole() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Drawn(window.clone()))).unwrap();
+    let places = Places::new().unwrap();
+    places.set_logo(colour(229, 9, 20, 300, 80));
+    places.show().unwrap();
+    let red = Rgb8Pixel::new(229, 9, 20);
+    for (name, wide, tv) in [("wide", 520, false), ("narrow", 330, false), ("tv", 520, true)] {
+        places.set_tv(tv);
+        places.set_on(if tv { 1 } else { -1 });
+        window.set_size(PhysicalSize::new(wide, 460));
+        let mut seen = vec![Rgb8Pixel::default(); wide as usize * 460];
+        assert!(window.draw_if_needed(|renderer| {
+            renderer.render(&mut seen, wide as usize);
+        }));
+        let of_logo: Vec<usize> = (0..seen.len()).filter(|at| seen[*at] == red).collect();
+        let across = |of: usize| of % wide as usize;
+        let (left, right) =
+            (of_logo.iter().map(|at| across(*at)).min().unwrap(), of_logo.iter().map(|at| across(*at)).max().unwrap());
+        let high = of_logo.last().unwrap() / wide as usize - of_logo[0] / wide as usize + 1;
+        let shape = (right - left + 1) as f32 / high as f32;
+        assert!((shape - 300.0 / 80.0).abs() < 0.3, "{name}: {shape}");
+        if let Ok(folder) = std::env::var("PLACES_PPM") {
+            let pixels: Vec<u8> = seen.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            let ppm = [format!("P6 {wide} 460 255\n").as_bytes(), &pixels].concat();
+            std::fs::write(format!("{folder}/{name}.ppm"), ppm).unwrap();
+        }
     }
 }

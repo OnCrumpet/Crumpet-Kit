@@ -102,6 +102,9 @@ export component CoverCard inherits Rectangle {
     in property <length> corner: 8px;
     in property <bool> tv;
     in property <bool> focused;
+    // Which highlight that is to a screen reader, by the number the page delegates its own to
+    // (`accessible-delegate-focus`), where there is a page that does.
+    in property <int> told-as: -1;
     // It is where someone sees it: a picture need not be fetched for one that is not.
     in property <bool> in-view: true;
     callback clicked;
@@ -120,6 +123,7 @@ export component CoverCard inherits Rectangle {
     accessible-role: button;
     accessible-label: root.name;
     accessible-description: root.spoken;
+    accessible-item-index: root.tv && root.focused ? root.told-as : -1;
     accessible-action-default => { root.clicked(); }
     name-line := Text { visible: false; text: "X"; font-size: root.name-size; font-weight: 600; accessible-role: none; }
     note-line := Text { visible: false; text: "X"; font-size: root.note-size; accessible-role: none; }
