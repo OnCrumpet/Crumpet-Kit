@@ -120,7 +120,7 @@ export component PlayButton inherits SoundButton {
 // The star of what the person keeps.
 export component KeepButton inherits SoundButton {
     icon: root.on ? @image-url("icons/star-filled.svg") : @image-url("icons/star.svg");
-    label: root.on ? @tr("Kept: press to let go of it") : @tr("Keep it");
+    label: root.on ? @tr("Saved: press to let go of it") : @tr("Save it");
 }
 
 // How far along it is, and where to press or drag to go elsewhere in it.
@@ -337,7 +337,7 @@ export component PlayerKeys inherits HorizontalLayout {
     Text {
         horizontal-stretch: 1;
         min-width: 0px;
-        text: root.focused == 0 ? @tr("Back {} seconds", root.back) : root.focused == 1 ? (on.state == 1 || on.state == 2 ? @tr("Pause") : @tr("Play")) : root.focused == 2 ? @tr("Forward {} seconds", root.ahead) : root.focused == 3 ? (on.kept ? @tr("Kept: press to let go of it") : @tr("Keep it")) : root.focused == 4 ? @tr("Open in another player") : root.focused == 5 ? @tr("Stop") : "";
+        text: root.focused == 0 ? @tr("Back {} seconds", root.back) : root.focused == 1 ? (on.state == 1 || on.state == 2 ? @tr("Pause") : @tr("Play")) : root.focused == 2 ? @tr("Forward {} seconds", root.ahead) : root.focused == 3 ? (on.kept ? @tr("Saved: press to let go of it") : @tr("Save it")) : root.focused == 4 ? @tr("Open in another player") : root.focused == 5 ? @tr("Stop") : "";
         color: Theme.text-dim;
         font-size: 13 * root.u;
         overflow: elide;

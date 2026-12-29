@@ -415,7 +415,7 @@ fn the_bar_has_the_same_buttons_on_a_phone() {
             ("Pause", "toggle"),
             ("Back 15 seconds", "skip -15"),
             ("Forward 30 seconds", "skip 30"),
-            ("Keep it", "keep"),
+            ("Save it", "keep"),
             ("Open in another player", "elsewhere"),
             ("Stop", "stop"),
         ] {
@@ -433,7 +433,7 @@ fn a_station_cannot_be_wound() {
         let window = listening(true, compact);
         window.set_open(true);
         settle();
-        assert!(named(&window, "Kept: press to let go of it").is_some());
+        assert!(named(&window, "Saved: press to let go of it").is_some());
         for label in ["Back 15 seconds", "Forward 30 seconds", "How far along it is"] {
             assert!(named(&window, label).is_none(), "{label:?} is there");
         }
@@ -498,7 +498,7 @@ fn tiles_and_episodes_are_pressed() {
 fn a_remote_has_the_bars_buttons() {
     i_slint_backend_testing::init_no_event_loop();
     let has = |window: &FromTheSofa, label: &str| ElementHandle::find_by_accessible_label(window, label).next();
-    let buttons = ["Back 15 seconds", "Pause", "Forward 30 seconds", "Keep it", "Open in another player", "Stop"];
+    let buttons = ["Back 15 seconds", "Pause", "Forward 30 seconds", "Save it", "Open in another player", "Stop"];
     let window = FromTheSofa::new().unwrap();
     window.set_on(on_air(false));
     window.show().unwrap();
