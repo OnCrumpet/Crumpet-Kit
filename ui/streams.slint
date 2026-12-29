@@ -17,17 +17,27 @@ export struct StreamLook {
     link: string,
 }
 
-// What is said above them, on every layout, and what a page needs to know of them.
-export global StreamWords {
-    // The name of the part of a page they are in.
-    out property <string> live: @tr("Live");
-    out property <string> title: @tr("Live now on Twitch");
-    out property <string> note: @tr("Each opens on Twitch. Nobody at Crumpet chooses or checks them.");
+// (No words in here: what an app's own files read from a global is Kit's compiled one,
+// which knows no language of the app's. Only components are built into the app.)
+export global StreamSizes {
     // How high a TV's card is, as so many of its `u`: a page scrolls to one by it.
     out property <float> tv-tall: 88;
-    // What pressing one does, for a screen reader.
-    public pure function watch(name: string) -> string { return @tr("Watch {} on Twitch", name); }
-    public pure function about(stream: StreamLook) -> string { return stream.meta + (stream.title != "" ? ". " + stream.title : ""); }
+}
+
+// What stands above them, on a desk and in a hand.
+export component StreamsHead inherits VerticalLayout {
+    spacing: 10px;
+    Text { text: @tr("Live now on Twitch"); color: Theme.text; font-size: Theme.text-heading; font-weight: 700; }
+    Text { text: @tr("Each opens on Twitch. Nobody at Crumpet chooses or checks them."); color: Theme.text-dim; font-size: Theme.text-small; wrap: word-wrap; }
+}
+
+// And on a TV, where it takes one line. `u` is what everything there is a multiple of.
+export component TvStreamsHead inherits Text {
+    in property <length> u: 1px;
+    text: @tr("Live now on Twitch") + ". " + @tr("Each opens on Twitch. Nobody at Crumpet chooses or checks them.");
+    color: Theme.text-dim;
+    font-size: 11 * root.u;
+    wrap: word-wrap;
 }
 
 component StreamPicture inherits Rectangle {
@@ -81,8 +91,8 @@ export component StreamCards inherits Rectangle {
         background: touch.has-hover ? Theme.surface-2 : Theme.surface;
         clip: true;
         accessible-role: button;
-        accessible-label: StreamWords.watch(stream.name);
-        accessible-description: StreamWords.about(stream);
+        accessible-label: @tr("Watch {} on Twitch", stream.name);
+        accessible-description: stream.meta + (stream.title != "" ? ". " + stream.title : "");
         accessible-action-default => { root.clicked(i); }
         StreamPicture { y: 0; height: root.picture-tall; stream: stream; }
         VerticalLayout {
@@ -118,7 +128,7 @@ export component TvStreamCards inherits Rectangle {
     // The number a screen reader finds that one by (`accessible-item-index`), or -1.
     in property <int> told: -1;
     property <length> row-tall: root.card-tall + 8 * root.u;
-    property <length> card-tall: StreamWords.tv-tall * root.u;
+    property <length> card-tall: StreamSizes.tv-tall * root.u;
     callback clicked(int);
     height: ceil(root.streams.length / 2) * root.row-tall;
     for stream[i] in root.streams : card := Rectangle {
@@ -132,8 +142,8 @@ export component TvStreamCards inherits Rectangle {
         border-width: self.on ? 2.5 * root.u : Theme.high-contrast ? 1 * root.u : 0;
         border-color: self.on ? Theme.focus : Theme.edge;
         accessible-role: button;
-        accessible-label: StreamWords.watch(stream.name);
-        accessible-description: StreamWords.about(stream);
+        accessible-label: @tr("Watch {} on Twitch", stream.name);
+        accessible-description: stream.meta + (stream.title != "" ? ". " + stream.title : "");
         accessible-item-index: self.on ? root.told : -1;
         accessible-action-default => { root.clicked(i); }
         TouchArea { clicked => { root.clicked(i); } }

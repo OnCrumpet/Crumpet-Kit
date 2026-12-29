@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, StreamLook, StreamWords, StreamCards, TvStreamCards } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -70,9 +70,9 @@ export component Streams inherits Window {
         padding: 24px;
         spacing: 16px;
         alignment: start;
-        Text { text: StreamWords.title; color: Theme.text; font-size: Theme.text-heading; }
-        Text { text: StreamWords.note; color: Theme.text-dim; wrap: word-wrap; }
+        StreamsHead { }
         cards := StreamCards { streams: root.streams; clicked(i) => { root.pressed = i; } }
+        TvStreamsHead { u: 1.2px; }
         TvStreamCards { u: 1.2px; streams: root.streams; focused: root.focused; told: 7; clicked(i) => { root.pressed = 100 + i; } }
     }
 }

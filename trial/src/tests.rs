@@ -340,6 +340,27 @@ fn the_button_of_an_empty_page_has_the_keyboard_when_got_about_by_keys() {
     }
 }
 
+/// A global that an app may import is Kit's own compiled one, which knows no language of the
+/// app's: words in it would stay English on every screen. They belong in a component.
+#[test]
+fn nothing_an_app_reads_from_a_global_is_in_words() {
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
+    let mut globals = 0;
+    for file in std::fs::read_dir(ui).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension() != Some("slint".as_ref()) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+        for global in text.split("\nexport global ").skip(1) {
+            globals += 1;
+            let body = global.split("\n}").next().unwrap();
+            assert!(!body.contains("@tr("), "{}: {}", path.display(), body.lines().next().unwrap());
+        }
+    }
+    assert!(globals >= 4, "found only {globals}: are they written another way now?");
+}
+
 /// Who streams a game: each card says who, what and how many, opens its own stream, and
 /// on a TV the one the remote is on is the one a screen reader is told of.
 #[test]
