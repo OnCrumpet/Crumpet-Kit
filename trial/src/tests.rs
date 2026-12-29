@@ -485,6 +485,56 @@ fn a_cover_shows_its_picture_and_hides_what_is_for_adults() {
     }
 }
 
+/// Without a picture of a cover's shape, one of another shape fills it, with the name on it
+/// where white words can be read whatever the picture is; and never for what is for adults.
+#[test]
+fn a_wide_picture_stands_in_for_a_cover_with_the_name_on_it() {
+    const WIDE: usize = 1040;
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Drawn(window.clone()))).unwrap();
+    let covers = Covers::new().unwrap();
+    covers.set_picture(colour(0, 255, 0, 200, 300));
+    covers.set_wide(colour(255, 255, 255, 320, 180));
+    covers.set_mark(colour(255, 0, 0, 32, 32));
+    covers.show().unwrap();
+    window.set_size(PhysicalSize::new(WIDE as u32, 320));
+    let mut seen = vec![Rgb8Pixel::default(); WIDE * 320];
+    assert!(window.draw_if_needed(|renderer| {
+        renderer.render(&mut seen, WIDE);
+    }));
+    let at = |card: usize, across: usize, down: usize| seen[(24 + down) * WIDE + 24 + card * 168 + across];
+    let (white, red) = (Rgb8Pixel::new(255, 255, 255), Rgb8Pixel::new(255, 0, 0));
+    // The first and the second have no picture of their own; the third has.
+    assert_eq!([at(0, 74, 20), at(0, 4, 20), at(1, 4, 20)], [white; 3]);
+    assert_eq!(at(2, 74, 20), Rgb8Pixel::new(0, 255, 0));
+    assert!((0..222).all(|down| at(4, 4, down) != white), "for adults");
+    // The sign is on the second alone, in its upper corner.
+    let corner = |card: usize| (110..148).any(|across| (0..40).any(|down| at(card, across, down) == red));
+    assert_eq!([corner(0), corner(1), corner(2)], [false, true, false]);
+    // From where the long name of the second begins, the ground beside it is dark enough.
+    let words = |down: &usize| (12..136).any(|across| at(1, across, *down) == white);
+    let dark = |down: usize| {
+        let part = |value: u8| {
+            let value = f64::from(value) / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let ground = at(1, 4, down);
+        let light = 0.2126 * part(ground.r) + 0.7152 * part(ground.g) + 0.0722 * part(ground.b);
+        1.05 / (light + 0.05) >= 4.5
+    };
+    let named: Vec<usize> = (112..222).filter(words).filter(|down| at(1, 4, *down) != white).collect();
+    assert!(named.len() > 20, "the name is on it: {named:?}");
+    assert!(named.iter().all(|down| dark(*down)), "{named:?}");
+    if let Ok(file) = std::env::var("WIDE_PPM") {
+        let pixels: Vec<u8> = seen.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        std::fs::write(file, [format!("P6 {WIDE} 320 255\n").as_bytes(), &pixels].concat()).unwrap();
+    }
+}
+
 fn press(window: &slint::Window, text: Key) {
     let text: slint::SharedString = text.into();
     window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
