@@ -95,6 +95,9 @@ export component SigningIn inherits Window {
             here => { root.here += 1; }
             stop => { root.stopped += 1; }
         }
+    }
+}
+
 // Who streams a game, as a desk or a phone and as a TV show it.
 export component Streams inherits Window {
     preferred-width: 760px;
@@ -212,6 +215,9 @@ export component Cards inherits Window {
             }
             HorizontalLayout { alignment: start; Button { text: "Below"; clicked => { root.pressed += 1; } } }
         }
+    }
+}
+
 // What is given away, on a page of a desktop or a phone.
 export component Given inherits Window {
     preferred-width: 1000px;

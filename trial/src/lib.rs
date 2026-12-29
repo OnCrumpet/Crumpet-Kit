@@ -29,6 +29,8 @@ pub fn code() -> slint::Image {
         *dot = slint::Rgb8Pixel::new(shade, shade, shade);
     }
     slint::Image::from_rgb8(dots)
+}
+
 /// Made-up streams of a game: one without a title, one with a name that is too long.
 pub fn streams() -> ModelRc<StreamLook> {
     let one = |service: &str, name: &str, title: &str, meta: &str| StreamLook {

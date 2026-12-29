@@ -425,6 +425,8 @@ fn a_sign_in_takes_the_keyboard_as_it_comes_when_got_about_by_keys() {
         settle();
         assert_eq!((window.get_here(), window.get_stopped()), came, "by keys: {by_keys}, here: {can_here}");
     }
+}
+
 /// A global that an app may import is Kit's own compiled one, which knows no language of the
 /// app's: words in it would stay English on every screen. They belong in a component.
 #[test]
@@ -802,6 +804,8 @@ fn a_finger_moves_a_row_of_large_cards() {
     settle();
     assert_eq!(cards.get_opened(), "");
     assert!(card(&cards, "Alpha").is_none_or(|(from, _)| from < -100.0));
+}
+
 /// So many things given away, the first with an hour left and all with long names and prices.
 fn given_away(count: usize) -> slint::ModelRc<Giveaway> {
     let one = |at: usize| Giveaway {
