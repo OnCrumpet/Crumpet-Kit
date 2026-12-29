@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SoundOn, PlayerBar, SoundTile, SoundRow } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -66,4 +66,43 @@ export component Pictures inherits Window {
     Whole { x: 0px; y: 0px; width: 100px; height: 100px; picture: root.picture; }
     AppIcon { x: 100px; y: 0px; size: 100px; icon: root.picture; }
     AppIcon { x: 200px; y: 0px; size: 80px; icon: root.picture; may-widen: true; }
+}
+
+// The parts for sound, as an app has them: tiles, a list, and the bar at the bottom.
+export component Listening inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 900px;
+    preferred-height: 560px;
+    background: Theme.bg;
+    in property <SoundOn> on;
+    in property <bool> compact;
+    in property <image> picture;
+    out property <string> told;
+    in-out property <bool> open <=> bar.open;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            SoundTile { width: 150px; name: "Radio of the North"; line: "Norway · 128 kbps"; initials: "RN"; tint: #30539a; playing: true; clicked => { root.told = "tile"; } }
+            SoundTile { width: 150px; name: "A show with quite a long name"; line: "Somebody"; initials: "AS"; tint: #6a4d91; kept: true; picture: root.picture; }
+            SoundTile { width: 150px; remote: true; focused: true; name: "On a remote, a long name too"; line: "Jazz"; initials: "OR"; tint: #0d740a; }
+        }
+        SoundRow { name: "The first episode"; line: "12 December · 31 min left"; about: "What it is about, in as many words as somebody found right for it, which may be more than fit."; at: 0.4; play => { root.told = "play"; } mark(is) => { root.told = is ? "heard" : "not heard"; } }
+        SoundRow { name: "One that was heard"; line: "5 December · 40 min"; heard: true; state: 0; mark(is) => { root.told = is ? "heard" : "not heard"; } }
+    }
+    bar := PlayerBar {
+        y: parent.height - self.height;
+        on: root.on;
+        compact: root.compact;
+        toggle => { root.told = "toggle"; }
+        skip(by) => { root.told = "skip " + by; }
+        sought(to) => { root.told = "to " + round(to * 100); }
+        keep => { root.told = "keep"; }
+        show => { root.told = "show"; }
+        elsewhere => { root.told = "elsewhere"; }
+        stop => { root.told = "stop"; }
+    }
 }
