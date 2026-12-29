@@ -186,6 +186,13 @@ export component Cards inherits Window {
     in property <length> card: 280px;
     out property <string> opened;
     out property <int> pressed;
+    // The page scrolls by this much when a remote comes to a control, before the row hears of
+    // it: a row that is there only sometimes hears of things after the page around it.
+    in property <length> scrolls;
+    property <length> scrolled;
+    property <int> reached: Reach.going-round ? -1 : Reach.tick;
+    changed reached => { if (!Reach.going-round) { root.scrolled = root.scrolls; } }
+    in property <bool> there: true;
     // An app's way back, heard where nothing in the page has taken the key.
     out property <int> back;
     FocusScope {
@@ -198,11 +205,13 @@ export component Cards inherits Window {
             reject
         }
         VerticalLayout {
+            y: -root.scrolled;
+            height: root.height;
             padding: 24px;
             spacing: 16px;
             alignment: start;
             HorizontalLayout { alignment: start; Button { text: "Above"; } }
-            strip := Strip {
+            if root.there : strip := Strip {
                 count: 6;
                 compact: root.phone;
                 // (Beside the pictures, not the words under them.)
