@@ -1,0 +1,492 @@
+// Large cards led by a picture, what something costs, and the row that such cards, or
+// pictures, stand in where there are more of them than fit beside each other.
+
+import { Theme } from "theme.slint";
+import { Marquee, Reach, Sounds } from "widgets.slint";
+
+// A row longer than its page is wide, which shows that it goes on: an arrow at each side
+// there is more on, a shade over what is cut off there, and a dot for each screenful under
+// it, as the big banner on the home page has. (A strip of pictures that only slid gave no
+// sign of it, and a mouse without a sideways wheel could not move it at all.)
+//
+// What stands in it is given as its children, in a `for`, each with these lines, where
+// `strip` is the row and `i` the place of the child in it:
+//
+//     property <bool> sought: strip.seeks(self.x, self.width);
+//     changed sought => { if (self.sought) { strip.land(self.x, self.width); } }
+//     property <bool> called: strip.called == i;
+//     changed called => { if (self.called) { its-press.focus(); } }
+//
+// and `strip.reached(i, x, width)` when the keyboard comes to it. (They say where they are
+// themselves: pictures are each as wide as their own shape, and a row does not know.)
+export component Strip inherits Rectangle {
+    // How many there are in it.
+    in property <int> count;
+    in property <length> gap: 12px;
+    // On a phone: a finger moves it, and there are no arrows over the pictures.
+    in property <bool> compact;
+    // The middle of the arrows, from the top: of the pictures, where words stand under them.
+    in property <length> arrows-at: flick.height / 2;
+    // What it lies on.
+    in property <color> ground: Theme.bg;
+    // The one asked to take the keyboard, by its place; -1 for none.
+    out property <int> called: -1;
+    // The one the keyboard was last on.
+    property <int> on: 0;
+    // Looked for: whatever stands at this point of the row, for a page on (`way` 1) or back.
+    property <length> seek: -1px;
+    property <int> way: 1;
+    property <length> most: max(0px, flick.content-width - flick.width);
+    out property <length> at: clamp(-flick.content-x, 0px, root.most);
+    // Where it is on its way to: what the next press goes on from, so that two quick ones go
+    // on twice.
+    property <length> aim;
+    property <length> from: gliding.running ? root.aim : root.at;
+    gliding := Timer { interval: max(1ms, Theme.smooth); running: false; triggered => { self.running = false; } }
+    out property <bool> more-left: root.at > 1px;
+    out property <bool> more-right: root.at < root.most - 1px;
+    property <int> pages: root.most <= 1px || flick.width <= 0px ? 1 : min(12, ceil(flick.content-width / flick.width));
+    property <int> page: root.pages < 2 ? 0 : round(root.at / root.most * (root.pages - 1));
+
+    // (The gap goes with what comes next that way: one that ends where the page does is whole.)
+    public pure function seeks(x: length, width: length) -> bool {
+        return root.seek >= 0px && (root.way > 0 ? x - root.gap <= root.seek && x + width > root.seek : x <= root.seek && x + width + root.gap > root.seek);
+    }
+    // The one that was cut off at the edge comes in whole: on, it is the first in view;
+    // back, the last.
+    public function land(x: length, width: length) {
+        root.seek = -1px;
+        // (One wider than the row itself: on by the width of the row.)
+        root.go(root.way > 0 ? (x > root.from + 1px ? x : root.from + flick.width) : (x + width < root.from + flick.width - 1px ? x + width - flick.width : root.from - flick.width));
+    }
+    function go(to: length) {
+        root.aim = clamp(to, 0px, root.most);
+        flick.content-x = -root.aim;
+        // (`restart` alone does nothing to a timer that never ran.)
+        gliding.running = true;
+        gliding.restart();
+    }
+    // To the next screenful, or the one before.
+    public function turn(way: int) {
+        if ((way > 0 && root.from >= root.most - 1px) || (way < 0 && root.from <= 1px)) {
+            return;
+        }
+        root.way = way;
+        root.seek = way > 0 ? root.from + flick.width + 1px : max(0px, root.from - 1px);
+    }
+    // The keyboard has come to one of them: it is brought into view, with a part of the one
+    // beside it, so that it is seen to go on.
+    public function reached(i: int, x: length, width: length) {
+        // (An arrow of a remote only goes by, to see where each is: see below.)
+        if (Reach.going-round) {
+            root.on = i;
+            return;
+        }
+        // (Not again as the window comes back to the front: the mouse may have gone on.)
+        if (i == root.on && root.called < 0) {
+            return;
+        }
+        root.called = -1;
+        root.on = i;
+        root.show(x, width);
+    }
+    function show(x: length, width: length) {
+        root.beside = min(48px, max(0px, (flick.width - width) / 2));
+        if (x - root.beside < root.from) {
+            root.go(x - root.beside);
+        } else if (x + width + root.beside > root.from + flick.width) {
+            root.go(x + width + root.beside - flick.width);
+        }
+    }
+    property <length> beside;
+    // An arrow of a remote or a controller goes round every control and then to one of them
+    // (src/around.rs). The row stays where it was meanwhile, though Slint begins to slide to
+    // each; and then comes to the one it went to, if that one is in this row.
+    property <length> kept;
+    property <length> stood;
+    property <bool> been-round;
+    property <int> told: Reach.going-round ? -1 : Reach.tick;
+    changed told => {
+        if (Reach.going-round) {
+            root.kept = root.from;
+            root.stood = root.at;
+            root.been-round = true;
+            return;
+        }
+        if (root.been-round) {
+            root.been-round = false;
+            root.go(root.kept);
+            if (Reach.y >= root.absolute-position.y - 1px && Reach.y < root.absolute-position.y + flick.height) {
+                root.show(Reach.x - root.absolute-position.x + root.stood, Reach.width);
+            }
+        }
+    }
+
+    height: flick.height + (root.pages > 1 ? 18px : 0px);
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        height: flick.height;
+        y: 0px;
+        // (Heard from the one of them the keyboard is on.)
+        key-pressed(event) => {
+            // (Alt and Left is the way back out of a page.)
+            if (event.modifiers.alt || event.modifiers.control || event.modifiers.meta) {
+                return reject;
+            }
+            if (event.text == Key.RightArrow && root.on < root.count - 1) {
+                root.called = root.on + 1;
+                return accept;
+            }
+            if (event.text == Key.LeftArrow && root.on > 0) {
+                root.called = root.on - 1;
+                return accept;
+            }
+            reject
+        }
+        flick := Flickable {
+            height: row.preferred-height;
+            content-width: max(self.width, row.preferred-width);
+            animate content-x { duration: Theme.smooth; easing: ease-out; }
+            row := HorizontalLayout {
+                alignment: start;
+                spacing: root.gap;
+                @children
+            }
+        }
+    }
+    for way in [-1, 1] : edge := Rectangle {
+        property <bool> there: way < 0 ? root.more-left : root.more-right;
+        // The pointer is on the arrow. It stays for as long, faint, once the row has come to
+        // its end: a press too many would open what it stood over.
+        property <bool> held;
+        x: way < 0 ? 0px : parent.width - self.width;
+        y: 0px;
+        width: min(root.compact ? 28px : 72px, parent.width / 4);
+        height: flick.height;
+        property <color> shade: root.ground.with-alpha(self.there ? 0.85 : 0);
+        animate shade { duration: Theme.quick; }
+        background: way < 0 ? @linear-gradient(90deg, self.shade 0%, root.ground.with-alpha(0) 100%) : @linear-gradient(90deg, root.ground.with-alpha(0) 0%, self.shade 100%);
+        // (No stop for Tab: with the keyboard each of what stands in the row is come to by
+        // itself, and an arrow that goes at the end of the row would take the keyboard along.)
+        if !root.compact && (edge.there || edge.held) : Rectangle {
+            opacity: edge.there ? 1 : 0.35;
+            x: way < 0 ? 10px : parent.width - self.width - 10px;
+            y: clamp(root.arrows-at - self.height / 2, 0px, max(0px, parent.height - self.height));
+            width: 44px;
+            height: 44px;
+            border-radius: self.width / 2;
+            background: arrow.has-hover ? #0b0d12f0 : #0b0d12c0;
+            border-width: 1px;
+            border-color: white.with-alpha(arrow.has-hover ? 0.9 : 0.55);
+            if edge.there : Rectangle {
+                accessible-role: button;
+                accessible-label: way < 0 ? @tr("Scroll left") : @tr("Scroll right");
+                accessible-action-default => { root.turn(way); }
+            }
+            arrow := TouchArea {
+                mouse-cursor: edge.there ? pointer : default;
+                changed has-hover => { edge.held = self.has-hover; }
+                clicked => { root.turn(way); }
+            }
+            Text { text: way < 0 ? "‹" : "›"; color: white; font-size: 28px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+    if root.pages > 1 : HorizontalLayout {
+        y: flick.height + 12px;
+        height: 6px;
+        alignment: center;
+        spacing: 6px;
+        for i in root.pages : Rectangle {
+            width: i == root.page ? 18px : 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.text.with-alpha(i == root.page ? 1 : 0.4);
+            animate width { duration: Theme.quick; }
+        }
+    }
+}
+
+// How much is off, on a small ground of its own ("−50%").
+component CutPill inherits VerticalLayout {
+    in property <string> off;
+    in property <length> font-size;
+    in property <bool> on-picture;
+    alignment: center;
+    Rectangle {
+        height: root.font-size * 1.5;
+        width: words.preferred-width + root.font-size * 0.9;
+        border-radius: self.height / 2;
+        background: root.on-picture ? #ffffff24 : Theme.ok.with-alpha(0.14);
+        words := Text { text: root.off; color: root.on-picture ? #7be3b0 : Theme.ok; font-size: root.font-size; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+// The usual price, in grey and struck through.
+component UsualPrice inherits Rectangle {
+    in property <string> was;
+    in property <length> font-size;
+    in property <color> ink: Theme.text-dim;
+    width: words.preferred-width;
+    min-height: words.preferred-height;
+    words := Text {
+        text: root.was;
+        color: root.ink;
+        font-size: root.font-size;
+        vertical-alignment: center;
+        accessible-label: @tr("Usually {}", root.was);
+    }
+    // (Slint draws no struck-through text; a line laid across it does the same.)
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: max(1px, root.font-size * 0.08);
+        background: root.ink;
+    }
+}
+
+// What something costs, wherever a price is shown. On sale it always says all three: how
+// much is off, the usual price in grey and struck through, and the price now in green.
+export component PriceTag inherits HorizontalLayout {
+    in property <string> price;
+    // The usual price; "" when it is not on sale.
+    in property <string> was;
+    in property <string> off;
+    in property <length> font-size: Theme.text-body;
+    // On a picture, a colour or a button: a sale has a dark ground of its own there, or
+    // its green could not be read on a green banner.
+    in property <bool> on-picture;
+    // In a narrow column: the price now, and the other two under it.
+    in property <bool> stacked;
+    // Where it stands in the room it has: at the end, unless it follows other words.
+    // (A property of its own: an `alignment` given where it is used is not heeded.)
+    in property <bool> at-start;
+    // The price has the store's name after it ("$17.99 on GOG"), which may be cut short.
+    in property <bool> may-cut;
+    in property <color> ink: root.on-picture ? white : Theme.text;
+    property <bool> sale: root.was != "";
+    property <bool> grounded: root.sale && root.on-picture;
+    property <color> grey: root.on-picture ? #b9c8c0 : Theme.text-dim;
+    alignment: root.at-start ? start : end;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            border-radius: root.stacked ? root.font-size * 0.6 : self.height / 2;
+            background: root.grounded ? #0d3b26 : transparent;
+            VerticalLayout {
+                padding-left: root.grounded ? root.font-size * 0.6 : 0px;
+                padding-right: root.grounded ? root.font-size * 0.8 : 0px;
+                padding-top: root.grounded ? root.font-size * 0.2 : 0px;
+                padding-bottom: self.padding-top;
+                HorizontalLayout {
+                    spacing: root.font-size * 0.45;
+                    if root.sale && !root.stacked && root.off != "" : CutPill { off: root.off; font-size: root.font-size * 0.9; on-picture: root.on-picture; }
+                    if root.sale && !root.stacked : UsualPrice { was: root.was; font-size: root.font-size * 0.92; ink: root.grey; }
+                    Text {
+                        text: root.price;
+                        color: !root.sale ? root.ink : root.on-picture ? #7be3b0 : Theme.ok;
+                        font-size: root.font-size;
+                        font-weight: 700;
+                        horizontal-alignment: root.stacked && !root.at-start ? right : left;
+                        vertical-alignment: center;
+                        // (Words, not a sum, where a membership has it: cut short rather than laid over
+                        // what is beside it. A price on sale is what the rest is about: whole.)
+                        overflow: elide;
+                        min-width: root.sale && !root.may-cut ? self.preferred-width : 0px;
+                    }
+                }
+                if root.sale && root.stacked : HorizontalLayout {
+                    spacing: root.font-size * 0.35;
+                    alignment: root.at-start ? start : end;
+                    if root.off != "" : CutPill { off: root.off; font-size: root.font-size * 0.8; on-picture: root.on-picture; }
+                    UsualPrice { was: root.was; font-size: root.font-size * 0.82; ink: root.grey; }
+                }
+            }
+        }
+    }
+}
+
+// What an app is, in as many whole lines as there is room for, and under it what else is
+// known of it where the description leaves lines free.
+component AboutLines inherits Rectangle {
+    in property <string> summary;
+    // What else is known of it, for the lines its description leaves free.
+    in property <string> more;
+    in property <length> font-size: Theme.text-body;
+    min-height: 0px;
+    preferred-height: 0px;
+    // One line's height, to show whole lines only.
+    line := Text { text: "X"; font-size: root.font-size; visible: false; }
+    // (None where not even one fits: a chosen card whose long name takes two lines, as
+    // it does where nothing may move, had it drawn across the source's name. A line
+    // short of a hair of its height still fits.)
+    property <int> lines: floor(self.height / line.preferred-height + 0.15);
+    // What the description leaves free is not left empty: what else is known of the app
+    // stands on the last of those lines, level with its neighbours' in the row.
+    about := Text { visible: false; width: parent.width; text: root.summary; font-size: root.font-size; wrap: word-wrap; accessible-role: none; }
+    others := Text { visible: false; width: parent.width; text: root.more; font-size: root.font-size; font-weight: 600; wrap: word-wrap; accessible-role: none; }
+    property <int> about-lines: root.summary == "" ? 0 : min(self.lines, round(about.preferred-height / line.preferred-height));
+    property <int> more-lines: root.more == "" ? 0 : min(self.lines - self.about-lines, round(others.preferred-height / line.preferred-height));
+    if self.more-lines > 0 : Text {
+        x: 0;
+        y: (parent.lines - parent.more-lines) * line.preferred-height;
+        width: parent.width;
+        height: parent.more-lines * line.preferred-height;
+        text: root.more;
+        // (Heavier than the description over it, not lighter: it is the lesser of
+        // the two, and still its own line.)
+        color: Theme.text-dim;
+        font-size: root.font-size;
+        font-weight: 600;
+        wrap: word-wrap;
+        overflow: elide;
+        vertical-alignment: bottom;
+    }
+    if self.about-lines > 0 : Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.about-lines * line.preferred-height;
+        clip: true;
+        Text {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            // (Cut with "…" on its last line: clipped, "A web browser for the
+            // TV," stopped at its comma as if that were all.)
+            height: parent.height;
+            text: root.summary;
+            color: Theme.text-dim;
+            font-size: root.font-size;
+            wrap: word-wrap;
+            overflow: elide;
+            vertical-alignment: top;
+        }
+    }
+}
+
+// Something to get as a large card, led by its art, where a few are chosen between and not
+// many looked through. As wide as it is told to be, and as high as its words need; in a row
+// they are all as high as the highest, with the price at the foot of each. It knows only
+// words and figures, so that whatever has those can be shown with it; what is put in it
+// stands on the art, which is `art-w` by `art-h`. A TV's is the same in its own sizes, and is told whether the remote is on it.
+export component ArtCard inherits Rectangle {
+    in property <string> title;
+    in property <string> maker;
+    in property <string> summary;
+    // What else is known of it, for the lines its description leaves free.
+    in property <string> more;
+    // What else choosing goes by, under what it does ("Open source  ·  Sandboxed"). It says
+    // what `more` would, which then is said only of what nobody describes.
+    in property <string> facts;
+    // A word of caution ("No longer maintained"), always whole.
+    in property <string> alert;
+    // What people think of it, and the figure alone, for where the whole does not fit.
+    in property <string> thought;
+    in property <string> figure: root.thought;
+    in property <string> price;
+    // The usual price and how much is off, on a sale (see `PriceTag`).
+    in property <string> was;
+    in property <string> off;
+    // What a screen reader says of it after its name.
+    in property <string> told;
+    // How many lines of what it does.
+    in property <int> lines: 2;
+    in property <length> pad: 8px;
+    in property <length> small: Theme.text-small;
+    in property <length> body: Theme.text-body;
+    in property <length> name: 16px;
+    in property <length> corner: 14px;
+    in property <length> edge: 1px;
+    // On a TV, where the remote is on it or not.
+    in property <bool> tv;
+    in property <bool> focused;
+    callback clicked;
+    out property <bool> has-focus: fs.has-focus;
+    public function take-focus() { fs.focus(); }
+    out property <length> art-w: root.width - 2 * root.pad;
+    out property <length> art-h: root.art-w / 1.745;
+    property <bool> lit: root.tv && root.focused;
+    property <length> words-w: root.art-w - 12px;
+    border-radius: root.corner;
+    background: ta.pressed ? Theme.pressed : root.lit ? Theme.surface-2 : ta.has-hover && !root.tv ? Theme.surface.mix(Theme.surface-2, 0.6) : Theme.surface;
+    border-width: root.lit || fs.has-focus ? 2 * root.edge : root.edge;
+    border-color: root.lit || fs.has-focus ? Theme.focus : ta.has-hover && !root.tv ? Theme.accent.with-alpha(0.5) : Theme.stroke;
+    animate background, border-color { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: @tr("Open {}", root.title);
+    accessible-description: root.told;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        // (A TV's page has the keyboard itself, and says which card the remote is on.)
+        enabled: !root.tv;
+        focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                if (!event.repeat) {
+                    root.clicked();
+                }
+                return accept;
+            }
+            reject
+        }
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if (!root.tv) {
+                    Sounds.play(1);
+                }
+                root.clicked();
+            }
+        }
+    }
+    line := Text { visible: false; text: "X"; font-size: root.body; accessible-role: none; }
+    about := Text { visible: false; width: root.words-w; text: root.summary; font-size: root.body; wrap: word-wrap; accessible-role: none; }
+    whole := Text { visible: false; text: root.thought; font-size: root.small; font-weight: 600; accessible-role: none; }
+    // The price beside what people think of it; the usual one under it where both do not
+    // fit on a line ("CDN$ 79.99").
+    cost := PriceTag { visible: false; price: root.price; was: root.was; off: root.off; font-size: root.body; }
+    property <bool> tall: root.was != "" && cost.preferred-width > root.words-w;
+    property <length> left: root.words-w - (root.price != "" ? cost.preferred-width + 10px : 0px);
+    property <int> about-lines: root.facts == "" ? root.lines : clamp(round(about.preferred-height / line.preferred-height), 1, root.lines);
+    VerticalLayout {
+        padding: root.pad;
+        spacing: root.pad;
+        Rectangle {
+            height: root.art-h;
+            @children
+        }
+        VerticalLayout {
+            vertical-stretch: 1;
+            padding-left: 6px;
+            padding-right: 6px;
+            padding-bottom: 4px;
+            spacing: root.pad * 0.6;
+            VerticalLayout {
+                vertical-stretch: 0;
+                spacing: 1px;
+                Marquee { text: root.title; color: Theme.text; font-size: root.name; font-weight: 700; active: root.lit || ta.has-hover; ground: root.background; }
+                Text { text: root.maker; color: Theme.text-dim; font-size: root.small; overflow: elide; }
+            }
+            AboutLines { height: root.about-lines * line.preferred-height; summary: root.summary; more: root.facts == "" || root.summary == "" ? root.more : ""; font-size: root.body; }
+            if root.alert != "" : Text { text: root.alert; color: Theme.warn; font-size: root.small; font-weight: 600; wrap: word-wrap; }
+            if root.facts != "" : Text { text: root.facts; color: Theme.text; font-size: root.small; wrap: word-wrap; overflow: elide; max-height: self.font-size * 2.9; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                vertical-stretch: 0;
+                spacing: 10px;
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: whole.preferred-width <= root.left ? root.thought : root.figure;
+                    color: Theme.text;
+                    font-size: root.small;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                PriceTag { price: root.price; was: root.was; off: root.off; stacked: root.tall; font-size: root.body; }
+            }
+        }
+    }
+}
