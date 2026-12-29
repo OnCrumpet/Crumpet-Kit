@@ -1,4 +1,4 @@
-use crate::{Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{Cards, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -382,4 +382,68 @@ fn no_picture_loses_its_sides() {
     // Where there is room beside it: as wide as the art, and as high as the icon.
     assert_eq!([at(205, 40), at(280, 5), at(280, 74), at(354, 40)], [red, green, green, blue]);
     assert_eq!(at(365, 40), Rgb8Pixel::default());
+}
+
+/// A row of large cards goes along by its arrows and by the keyboard, and what a card says
+/// is there: the word of caution, and all three of a sale.
+#[test]
+fn a_row_of_large_cards_is_gone_along() {
+    i_slint_backend_testing::init_no_event_loop();
+    let cards = Cards::new().unwrap();
+    cards.window().set_size(slint::LogicalSize::new(760.0, 420.0));
+    let find = |label: &str| ElementHandle::find_by_accessible_label(&cards, label).next();
+    let settle = || {
+        for _ in 0..4 {
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(400));
+        }
+    };
+    let in_view = |name: &str| {
+        // (One that is out of the window altogether is not found at all.)
+        find(&format!("Open {name}")).is_some_and(|card| {
+            let from = card.absolute_position().x;
+            from >= 23.0 && from + card.size().width <= 737.0
+        })
+    };
+    settle();
+    for words in ["No longer maintained", "Usually $19.99", "−50%", "$9.99"] {
+        assert!(find(words).is_some(), "{words}");
+    }
+    assert!(in_view("Alpha") && !in_view("Zeta") && find("Scroll left").is_none());
+    // The one that was cut off comes in whole, as the first.
+    find("Scroll right").unwrap().invoke_accessible_default_action();
+    settle();
+    assert_eq!(find("Open Gamma").map(|card| card.absolute_position().x.round()), Some(24.0));
+    for _ in 0..6 {
+        if let Some(arrow) = find("Scroll right") {
+            arrow.invoke_accessible_default_action();
+            settle();
+        }
+    }
+    assert!(in_view("Zeta") && find("Scroll right").is_none());
+    find("Open Zeta").unwrap().invoke_accessible_default_action();
+    assert_eq!(cards.get_opened(), "Zeta");
+    while let Some(arrow) = find("Scroll left") {
+        arrow.invoke_accessible_default_action();
+        settle();
+    }
+    // With the keyboard: Tab comes to the first, and Right goes on from it.
+    let press = |key: Key| {
+        cards.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+        cards.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+        settle();
+    };
+    press(Key::Tab);
+    for name in ["Beta", "Gamma", "Delta"] {
+        press(Key::RightArrow);
+        assert!(in_view(name), "{name}");
+        // (With a part of the next one beside it: Slint by itself stops at the edge.)
+        let card = find(&format!("Open {name}")).unwrap();
+        assert!(card.absolute_position().x + card.size().width <= 689.0, "{name}");
+    }
+    press(Key::Return);
+    assert_eq!(cards.get_opened(), "Delta");
+    // A finger moves it on a phone.
+    cards.set_phone(true);
+    settle();
+    assert!(find("Scroll right").is_none() && find("Scroll left").is_none());
 }
