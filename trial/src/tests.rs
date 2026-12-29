@@ -1,4 +1,4 @@
-use crate::{Pictures, Reach, Sounds, Streams, SystemKeyboard, Theme, Trial};
+use crate::{Pictures, Reach, Sounds, Streams, SystemKeyboard, Theme, Trial, Videos};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -370,17 +370,18 @@ fn a_streams_card_opens_that_stream() {
     window.window().set_size(slint::LogicalSize::new(760.0, 720.0));
     window.set_streams(crate::streams());
     let cards = |name: &str| -> Vec<ElementHandle> {
-        ElementHandle::find_by_accessible_label(&window, &format!("Watch {name} on Twitch")).collect()
+        let service = if name == "Trailmix" { "Kick" } else { "Twitch" };
+        ElementHandle::find_by_accessible_label(&window, &format!("Watch {name} on {service}")).collect()
     };
     // The desk's first, then the TV's.
     let [desk, tv] = &cards("Trailmix")[..] else { panic!("not one of each") };
-    assert!(desk.accessible_description().unwrap().starts_with("312 viewers  ·  Deutsch. Every achievement"));
+    assert!(desk.accessible_description().unwrap().starts_with("Kick  ·  312 viewers  ·  Deutsch. Every achievement"));
     desk.invoke_accessible_default_action();
     assert_eq!(window.get_pressed(), 1);
     tv.invoke_accessible_default_action();
     assert_eq!(window.get_pressed(), 101);
     let quiet = &cards("The Slow and Quiet Sunday Morning Company")[0];
-    assert_eq!(quiet.accessible_description().unwrap(), "1 viewer", "no title, nothing said of one");
+    assert_eq!(quiet.accessible_description().unwrap(), "Twitch  ·  1 viewer", "no title, nothing said of one");
 
     // On a TV the one the remote is on is the one a screen reader is told of, and only it.
     let told = |name: &str| cards(name).iter().map(|card| card.accessible_item_index()).collect::<Vec<_>>();
@@ -400,6 +401,29 @@ fn a_streams_card_opens_that_stream() {
     assert!(first.0.x == last.0.x && last.0.y > first.0.y + first.1.height);
     let end = last.0.y + last.1.height - first.0.y;
     assert!((end - window.get_cards_tall()).abs() < 1.0, "{end} of {}", window.get_cards_tall());
+}
+
+/// A video's card opens that video, its long name has two lines and a card no higher for
+/// it, and before the first each thing to agree to can be read.
+#[test]
+fn a_videos_card_opens_it_and_what_is_agreed_to_can_be_read_first() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = Videos::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(760.0, 860.0));
+    window.set_videos(crate::videos());
+    window.set_to_read(crate::to_read());
+    let found = |label: &str| ElementHandle::find_by_accessible_label(&window, label).collect::<Vec<_>>();
+    let cards = |name: &str| found(&format!("Watch {name} on YouTube"));
+    let long = "The way back down: every change in the winter update, and what comes after it";
+    assert_eq!(cards(long).len(), 2, "a desk's and a TV's");
+    cards(long)[0].invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 1);
+    assert_eq!(cards("Launch trailer")[0].size(), cards(long)[0].size());
+
+    found("Its privacy policy")[0].invoke_accessible_default_action();
+    assert_eq!((window.get_opened().as_str(), window.get_agreed()), ("https://example.com/privacy", false));
+    found("Agree and show videos")[0].invoke_accessible_default_action();
+    assert!(window.get_agreed());
 }
 
 /// What draws a window into memory, to look at its pixels.

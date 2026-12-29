@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -70,10 +70,33 @@ export component Streams inherits Window {
         padding: 24px;
         spacing: 16px;
         alignment: start;
-        StreamsHead { }
+        StreamsHead { on: "Twitch"; and-on: "Kick"; }
         cards := StreamCards { streams: root.streams; clicked(i) => { root.pressed = i; } }
         TvStreamsHead { u: 1.2px; }
         TvStreamCards { u: 1.2px; streams: root.streams; focused: root.focused; told: 7; clicked(i) => { root.pressed = 100 + i; } }
+    }
+}
+
+// The newest videos of a game, and what is asked before the first.
+export component Videos inherits Window {
+    preferred-width: 760px;
+    preferred-height: 860px;
+    background: Theme.bg;
+    in property <[StreamLook]> videos;
+    in property <[ToRead]> to-read;
+    out property <int> pressed: -1;
+    out property <string> opened;
+    out property <bool> agreed;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        VideosAsk { to-read: root.to-read; open(link) => { root.opened = link; } agreed => { root.agreed = true; } }
+        VideosHead { channel: "Example Games"; }
+        StreamCards { streams: root.videos; clicked(i) => { root.pressed = i; } }
+        TvVideosAsk { u: 1.2px; }
+        TvVideosHead { u: 1.2px; }
+        TvStreamCards { u: 1.2px; streams: root.videos; }
     }
 }
 
