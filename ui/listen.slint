@@ -312,6 +312,83 @@ export component PlayerBar inherits Rectangle {
     }
 }
 
+// The bar's buttons in a row, for a remote: the app says which one it is on, by the
+// button's number here, and is told which one was pressed. A station has no 0 and no 2.
+//
+// 0 back, 1 play or pause, 2 ahead, 3 keep it, 4 another player, 5 stop
+export component PlayerKeys inherits HorizontalLayout {
+    in property <length> u: 1px;
+    in property <SoundOn> on;
+    in property <int> focused: -1;
+    // The number a screen reader is told of for that one (`accessible-item-index`).
+    in property <int> told: -1;
+    in property <int> back: 15;
+    in property <int> ahead: 30;
+    callback pressed(int);
+    spacing: 8 * root.u;
+    alignment: start;
+    if !on.live : VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 0; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/again.svg"); number: root.back; label: @tr("Back {} seconds", root.back); clicked => { root.pressed(0); } } }
+    VerticalLayout { alignment: center; PlayButton { u: root.u; size: 48; remote: true; focused: root.focused == 1; accessible-item-index: self.focused ? root.told : -1; state: on.state; clicked => { root.pressed(1); } } }
+    if !on.live : VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 2; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/ahead.svg"); number: root.ahead; label: @tr("Forward {} seconds", root.ahead); clicked => { root.pressed(2); } } }
+    if on.can-keep : VerticalLayout { alignment: center; KeepButton { u: root.u; size: 40; remote: true; focused: root.focused == 3; accessible-item-index: self.focused ? root.told : -1; on: on.kept; clicked => { root.pressed(3); } } }
+    VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 4; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/link.svg"); label: @tr("Open in another player"); clicked => { root.pressed(4); } } }
+    VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 5; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/close.svg"); label: @tr("Stop"); clicked => { root.pressed(5); } } }
+    // What the one it is on does: from a sofa a mark alone is a guess.
+    Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        text: root.focused == 0 ? @tr("Back {} seconds", root.back) : root.focused == 1 ? (on.state == 1 || on.state == 2 ? @tr("Pause") : @tr("Play")) : root.focused == 2 ? @tr("Forward {} seconds", root.ahead) : root.focused == 3 ? (on.kept ? @tr("Kept: press to let go of it") : @tr("Keep it")) : root.focused == 4 ? @tr("Open in another player") : root.focused == 5 ? @tr("Stop") : "";
+        color: Theme.text-dim;
+        font-size: 13 * root.u;
+        overflow: elide;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// What is on, to look at: for the side of a TV's page. Nothing in it is pressed.
+export component SoundNow inherits HorizontalLayout {
+    in property <length> u: 1px;
+    in property <SoundOn> on;
+    spacing: 12 * root.u;
+    accessible-role: groupbox;
+    accessible-label: @tr("Now playing: {}", on.name);
+    VerticalLayout {
+        alignment: center;
+        AppIcon { size: 56 * root.u; border-radius: 8 * root.u; icon: on.picture; initials: on.initials; tint: on.tint; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        alignment: center;
+        spacing: 3 * root.u;
+        Marquee { text: on.name; font-size: 14 * root.u; font-weight: 700; active: on.state == 2; ground: Theme.surface; }
+        Text {
+            text: on.state == 4 ? on.trouble : on.state == 1 ? @tr("Connecting…") : on.line != "" ? on.line : on.live ? @tr("On the air") : "";
+            color: on.state == 4 ? Theme.bad : Theme.text-dim;
+            font-size: 12 * root.u;
+            wrap: word-wrap;
+            max-height: self.font-size * 2.9;
+            overflow: elide;
+            accessible-live-region: on.state == 4 ? AccessibleLiveness.polite : AccessibleLiveness.off;
+        }
+        if !on.live && on.state != 4 : VerticalLayout {
+            padding-top: 4 * root.u;
+            spacing: 3 * root.u;
+            Rectangle {
+                height: 4 * root.u;
+                border-radius: self.height / 2;
+                background: Theme.high-contrast ? Theme.edge : Theme.surface-2;
+                Rectangle { x: 0; width: parent.width * clamp(on.at, 0, 1); border-radius: parent.border-radius; background: Theme.accent; }
+            }
+            HorizontalLayout {
+                Text { text: on.time; color: Theme.text-dim; font-size: 11 * root.u; }
+                Text { text: on.left; color: Theme.text-dim; font-size: 11 * root.u; horizontal-alignment: right; }
+            }
+        }
+    }
+}
+
 // Three small bars that go up and down while something plays.
 export component Sounding inherits Rectangle {
     in property <length> size: 14px;

@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SoundOn, PlayerBar, SoundTile, SoundRow } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SoundOn, PlayerBar, PlayerKeys, SoundNow, SoundTile, SoundRow } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -104,5 +104,27 @@ export component Listening inherits Window {
         show => { root.told = "show"; }
         elsewhere => { root.told = "elsewhere"; }
         stop => { root.told = "stop"; }
+    }
+}
+
+// The same, as a TV's page has them: buttons for a remote, and what is on beside them.
+export component FromTheSofa inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 960px;
+    preferred-height: 300px;
+    background: Theme.bg;
+    in property <SoundOn> on;
+    in property <int> focused: 1;
+    out property <int> pressed: -1;
+    HorizontalLayout {
+        padding: 30px;
+        spacing: 30px;
+        PlayerKeys { u: 1.4px; on: root.on; focused: root.focused; pressed(key) => { root.pressed = key; } }
+        Rectangle {
+            width: 340px;
+            border-radius: 16px;
+            background: Theme.surface;
+            SoundNow { x: 14px; width: parent.width - 28px; u: 1.4px; on: root.on; }
+        }
     }
 }

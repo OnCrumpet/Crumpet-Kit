@@ -1,4 +1,4 @@
-use crate::{on_air, Listening, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{on_air, FromTheSofa, Listening, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
 use crumpet_kit::around::{step, Place, Told, Way};
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -490,4 +490,25 @@ fn tiles_and_episodes_are_pressed() {
     assert_eq!(window.get_told(), "heard");
     named(&window, "Heard: press if it was not").unwrap().invoke_accessible_default_action();
     assert_eq!(window.get_told(), "not heard");
+}
+
+/// A remote's buttons tell which one was pressed, say in words what the one it is on does,
+/// and leave out what a station cannot do.
+#[test]
+fn a_remote_has_the_bars_buttons() {
+    i_slint_backend_testing::init_no_event_loop();
+    let has = |window: &FromTheSofa, label: &str| ElementHandle::find_by_accessible_label(window, label).next();
+    let buttons = ["Back 15 seconds", "Pause", "Forward 30 seconds", "Keep it", "Open in another player", "Stop"];
+    let window = FromTheSofa::new().unwrap();
+    window.set_on(on_air(false));
+    window.show().unwrap();
+    settle();
+    for (key, label) in buttons.iter().enumerate() {
+        has(&window, label).unwrap_or_else(|| panic!("no {label:?}")).invoke_accessible_default_action();
+        assert_eq!(window.get_pressed(), key as i32, "{label:?}");
+    }
+    window.set_on(on_air(true));
+    settle();
+    assert!(has(&window, "Back 15 seconds").is_none() && has(&window, "Forward 30 seconds").is_none());
+    assert!(has(&window, "Stop").is_some());
 }
