@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SignInPanel, SignInWords, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, SignInPanel, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "@CrumpetKit";
 
 export { Gifts, Theme, Sounds, SystemKeyboard, Reach }
 
@@ -68,6 +68,7 @@ export component SigningIn inherits Window {
     in property <bool> alone;
     in property <bool> can-here: true;
     in property <bool> by-keys;
+    in property <bool> answered;
     in property <image> code;
     in property <string> letters;
     in property <string> lines;
@@ -89,7 +90,8 @@ export component SigningIn inherits Window {
             page: "example.com/signin";
             letters: root.letters;
             lines: root.lines;
-            note: root.handheld ? SignInWords.sealed-handheld : SignInWords.sealed-tv;
+            sealed: true;
+            answered: root.answered;
             about: root.alone ? "No other device can reach this one." : "";
             stop-name: "Stop waiting for the shop";
             here => { root.here += 1; }

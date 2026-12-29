@@ -4,15 +4,6 @@
 import { Theme } from "theme.slint";
 import { Button, Busy } from "widgets.slint";
 
-// What is said of every such sign-in, for an app to pass on where it fits.
-export global SignInWords {
-    out property <string> moment: @tr("One moment…");
-    out property <string> waiting: @tr("Waiting for you. This page updates by itself.");
-    out property <string> sealed-tv: @tr("What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.");
-    out property <string> sealed-handheld: @tr("What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.");
-    pure public function scan(page: string) -> string { @tr("Scan this with your phone, or open {} and enter this code:", page) }
-}
-
 // The code to scan, on white in a dark look too: many cameras read no other. A wait until
 // there is one.
 export component SignInCode inherits Rectangle {
@@ -85,12 +76,19 @@ export component SignInPanel inherits VerticalLayout {
     in property <string> code-name: @tr("QR code to scan with your phone's camera");
     // The page to open on another device, without its https://.
     in property <string> page;
-    in property <string> how: root.letters != "" ? SignInWords.scan(root.page) : "";
+    // How to use the code, and how far it has got, in words of the app's own. Empty for the
+    // usual ones: those are said here and not in a global, whose words an app has in English
+    // only.
+    in property <string> how;
+    in property <string> doing;
+    // What the other device sends is sealed with the code: that is said, and what follows.
+    in property <bool> sealed;
+    // The answer is there, and is being gone through.
+    in property <bool> answered;
     // The letters to enter there, and the same in the lines they are shown in: long ones
     // broken where a group ends.
     in property <string> letters;
     in property <string> lines: root.letters;
-    in property <string> doing: root.code.width == 0 ? SignInWords.moment : SignInWords.waiting;
     in property <string> note;
     // What is said first, and in place of the code where no other device can be used.
     in property <string> about;
@@ -106,6 +104,11 @@ export component SignInPanel inherits VerticalLayout {
     in property <bool> by-keys;
     callback here();
     callback stop();
+    property <string> is-how: root.how != "" ? root.how : root.letters == "" ? "" : @tr("Scan this with your phone, or open {} and enter this code:", root.page);
+    property <string> is-doing: root.code.width == 0 || root.answered ? @tr("One moment…") : root.doing != "" ? root.doing : @tr("Waiting for you. This page updates by itself.");
+    property <string> is-note: root.note != "" || !root.sealed ? root.note
+        : root.handheld ? @tr("What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.")
+        : @tr("What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.");
     spacing: 14px;
     if root.tv : HorizontalLayout {
         spacing: 28px;
@@ -134,7 +137,7 @@ export component SignInPanel inherits VerticalLayout {
             if !root.alone : HorizontalLayout {
                 spacing: 18px;
                 VerticalLayout { alignment: start; SignInCode { code: root.code; name: root.code-name; } }
-                Beside { how: root.how; letters: root.letters; lines: root.lines; doing: root.doing; note: root.note; horizontal-stretch: 1; }
+                Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; horizontal-stretch: 1; }
             }
             if root.last != "" : Told { text: root.last; font-size: Theme.text-label; }
         }
@@ -143,12 +146,12 @@ export component SignInPanel inherits VerticalLayout {
     if !root.tv && !root.alone && !root.narrow : HorizontalLayout {
         spacing: 18px;
         VerticalLayout { alignment: start; SignInCode { code: root.code; name: root.code-name; } }
-        Beside { how: root.how; letters: root.letters; lines: root.lines; doing: root.doing; note: root.note; horizontal-stretch: 1; }
+        Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; horizontal-stretch: 1; }
     }
     if !root.tv && !root.alone && root.narrow : VerticalLayout {
         spacing: 14px;
         HorizontalLayout { alignment: start; SignInCode { code: root.code; name: root.code-name; } }
-        Beside { how: root.how; letters: root.letters; lines: root.lines; doing: root.doing; note: root.note; }
+        Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; }
     }
     if !root.tv && root.last != "" : Told { text: root.last; font-size: Theme.text-label; }
     if !root.tv : HorizontalLayout {
