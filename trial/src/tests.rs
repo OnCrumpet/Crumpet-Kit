@@ -361,6 +361,14 @@ fn a_streams_card_opens_that_stream() {
     let quiet = &cards("The Slow and Quiet Sunday Morning Company")[0];
     assert_eq!(quiet.accessible_description().unwrap(), "1 viewer", "no title, nothing said of one");
 
+    // On a TV the one the remote is on is the one a screen reader is told of, and only it.
+    let told = |name: &str| cards(name).iter().map(|card| card.accessible_item_index()).collect::<Vec<_>>();
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, None], [None, None]]);
+    window.set_focused(1);
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, None], [None, Some(7)]]);
+    window.set_focused(0);
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, Some(7)], [None, None]]);
+
     // Three beside each other in a wide window, one below the other on a phone, and all
     // of them inside what holds them.
     let desk = |name: &str| (cards(name)[0].absolute_position(), cards(name)[0].size());
