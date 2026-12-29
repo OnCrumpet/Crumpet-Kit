@@ -75,6 +75,8 @@ export component Covers inherits Window {
     height: 320px;
     background: Theme.bg;
     in property <image> picture;
+    in property <image> wide;
+    in property <image> mark;
     in property <bool> tv;
     in property <int> on: -1;
     in property <bool> in-view: true;
@@ -94,6 +96,8 @@ export component Covers inherits Window {
                 shape: i == 3 ? 1 : 0.667;
                 tint: [#c64d71, #f2ca43, #3d7bc9, #0d740a, #6a4d91][i];
                 picture: i == 2 || i == 4 ? root.picture : @image-url("");
+                wide: i != 3 ? root.wide : @image-url("");
+                mark: i == 1 ? root.mark : @image-url("");
                 badge: i == 2 ? "3 new" : i == 0 ? "On your server" : "";
                 progress: i == 3 ? 0.4 : -1;
                 covered: i == 4;
