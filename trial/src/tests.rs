@@ -489,7 +489,7 @@ fn what_is_given_away_fits_on_every_page() {
             let page = Given::new().unwrap();
             page.set_compact(compact);
             page.set_games(given_away(count));
-            page.global::<Gifts>().set_within_the_hour(LONG_TIME.into());
+            page.global::<Gifts>().set_long_words(LONG_TIME.into());
             page.window().set_size(slint::LogicalSize::new(width as f32, 1400.0));
             page.show().unwrap();
             settle();
@@ -528,7 +528,7 @@ fn on_a_tv_the_giveaway_the_remote_is_on_is_in_sight() {
             let tv = GivenTv::new().unwrap();
             tv.set_text_size(text);
             tv.set_games(given_away(count));
-            tv.global::<Gifts>().set_within_the_hour(LONG_TIME.into());
+            tv.global::<Gifts>().set_long_words(LONG_TIME.into());
             tv.window().set_size(slint::LogicalSize::new(width, height));
             tv.show().unwrap();
             for at in (0..count).chain((0..count).rev()) {

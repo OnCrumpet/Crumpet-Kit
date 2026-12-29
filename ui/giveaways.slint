@@ -35,19 +35,25 @@ export global Gifts {
     // The banner's own colour. (Not the green of a lower price: that is the price's.)
     out property <color> tone: Theme.high-contrast ? Theme.accent : Theme.dark ? #ff9fd8 : #98206f;
     out property <color> ground: Theme.surface.mix(self.tone, Theme.high-contrast ? 1 : Theme.dark ? 0.9 : 0.93);
-    // (The longest of them. Apart, so that a test can put a longer language's in its place.)
-    in property <string> within-the-hour: @tr("Ends within the hour");
-    public pure function lasts(one: Giveaway) -> string {
-        one.left-in == 1 ? @tr("Ends in {n} day" | "Ends in {n} days" % one.left) : one.left-in == 2 ? @tr("Ends in {n} hour" | "Ends in {n} hours" % one.left) : one.left-in == 3 ? root.within-the-hour : ""
-    }
     // Today, or nearly: said in the banner's colour.
     public pure function soon(one: Giveaway) -> bool {
         one.left-in == 2 || one.left-in == 3
     }
+    // For a test: a longer language's words for how long is left, in their place.
+    in property <string> long-words;
+}
+
+// What is said of one, in words. (Not in `Gifts`: a global here is made once, for every app,
+// before there are translations, and an app has those of the components only.)
+component Said inherits Rectangle {
+    in property <Giveaway> one;
+    out property <string> lasts: Gifts.long-words != "" ? Gifts.long-words : root.one.left-in == 1 ? @tr("Ends in {n} day" | "Ends in {n} days" % root.one.left) : root.one.left-in == 2 ? @tr("Ends in {n} hour" | "Ends in {n} hours" % root.one.left) : root.one.left-in == 3 ? @tr("Ends within the hour") : "";
     // For a screen reader, all that is drawn beside its name.
-    public pure function told(one: Giveaway) -> string {
-        @tr("Free") + ". " + (one.was == "" ? "" : @tr("Usually {}", one.was) + ". ") + (one.left-in == 0 ? "" : root.lasts(one) + ". ") + one.store
-    }
+    out property <string> all: @tr("Free") + ". " + (root.one.was == "" ? "" : @tr("Usually {}", root.one.was) + ". ") + (root.one.left-in == 0 ? "" : root.lasts + ". ") + root.one.store;
+    x: 0;
+    y: 0;
+    width: 0;
+    height: 0;
 }
 
 // How much is off: all of it.
@@ -132,6 +138,7 @@ component Price inherits Rectangle {
 // How long is left, after a small clock.
 component Lasts inherits HorizontalLayout {
     in property <Giveaway> one;
+    in property <string> words;
     in property <length> font-size;
     property <color> ink: Gifts.soon(root.one) ? Gifts.tone : Theme.text-dim;
     spacing: root.font-size * 0.4;
@@ -140,7 +147,7 @@ component Lasts inherits HorizontalLayout {
         alignment: center;
         Image { source: @image-url("icons/clock.svg"); colorize: root.ink; width: root.font-size; height: root.font-size; accessible-role: none; }
     }
-    Text { text: Gifts.lasts(root.one); color: root.ink; font-size: root.font-size; font-weight: Gifts.soon(root.one) ? 700 : 500; vertical-alignment: center; overflow: elide; min-width: 0px; }
+    Text { text: root.words; color: root.ink; font-size: root.font-size; font-weight: Gifts.soon(root.one) ? 700 : 500; vertical-alignment: center; overflow: elide; min-width: 0px; }
 }
 
 // The same, as wide as it is given: long words are drawn smaller to be whole.
@@ -153,8 +160,9 @@ component TimeLeft inherits Rectangle {
     min-height: natural.preferred-height;
     preferred-height: self.min-height;
     max-height: self.min-height;
-    natural := Lasts { x: 0; visible: false; one: root.one; font-size: root.font-size; }
-    Lasts { x: 0; width: parent.width; height: parent.height; one: root.one; font-size: root.font-size * clamp(root.width / max(1px, natural.preferred-width), 0.72, 1); }
+    said := Said { one: root.one; }
+    natural := Lasts { x: 0; visible: false; one: root.one; words: said.lasts; font-size: root.font-size; }
+    Lasts { x: 0; width: parent.width; height: parent.height; one: root.one; words: said.lasts; font-size: root.font-size * clamp(root.width / max(1px, natural.preferred-width), 0.72, 1); }
 }
 
 // Its picture, filling the place it is given: wide art whole, and dimmed behind it the same
@@ -199,8 +207,9 @@ component GiftCard inherits Rectangle {
     animate background { duration: Theme.quick; }
     accessible-role: button;
     accessible-label: root.one.name;
-    accessible-description: Gifts.told(root.one);
+    accessible-description: said.all;
     accessible-action-default => { root.chosen(); }
+    said := Said { one: root.one; }
     press := Press { ring-radius: root.border-radius; clicked => { root.chosen(); } }
     @children
 }
@@ -456,11 +465,12 @@ export component TvGiveawayBanner inherits Rectangle {
     animate border-color { duration: Theme.quick; }
 
     // What stands under a tile's name, at its widest: a price of four figures, half a week.
+    measured := Said { one: { left-in: 2, left: 10 }; }
     widest := HorizontalLayout {
         visible: false;
         spacing: 8 * root.u;
         Cost { one: { was: "$39.99" }; font-size: 12.5 * root.u; }
-        Lasts { one: { left-in: 2, left: 10 }; font-size: 11.5 * root.u; }
+        Lasts { one: { left-in: 2, left: 10 }; words: measured.lasts; font-size: 11.5 * root.u; }
     }
     HorizontalLayout {
         x: root.pad;
@@ -486,11 +496,12 @@ export component TvGiveawayBanner inherits Rectangle {
         called := Text { visible: false; text: one.name; font-size: 13 * root.u; font-weight: 700; }
         // How much smaller a tile's line is drawn to be whole: a long price ("CDN$ 79.98").
         property <float> fits: clamp((self.width - 24 * root.u) / max(1px, line.preferred-width), 0.6, 1);
+        said := Said { one: one; }
         line := HorizontalLayout {
             visible: false;
             spacing: 6 * root.u;
             Cost { one: one; font-size: 12.5 * root.u; }
-            if one.left-in != 0 : Lasts { one: one; font-size: 11.5 * root.u; }
+            if one.left-in != 0 : Lasts { one: one; words: said.lasts; font-size: 11.5 * root.u; }
         }
         x: root.pad + root.start(i) - root.moved;
         y: root.under;
@@ -500,7 +511,7 @@ export component TvGiveawayBanner inherits Rectangle {
         u: root.u;
         told: root.told;
         name: one.name;
-        about: Gifts.told(one);
+        about: said.all;
         on: root.focused && i == root.at;
         clicked => { root.chosen(i); }
         Art {
@@ -539,7 +550,7 @@ export component TvGiveawayBanner inherits Rectangle {
                 spacing: 6 * root.u;
                 Cost { one: one; font-size: 12.5 * root.u * tile.fits; }
                 Rectangle { horizontal-stretch: 1; }
-                if one.left-in != 0 : Lasts { one: one; font-size: 11.5 * root.u * tile.fits; }
+                if one.left-in != 0 : Lasts { one: one; words: said.lasts; font-size: 11.5 * root.u * tile.fits; }
             }
         }
     }
