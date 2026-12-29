@@ -193,7 +193,7 @@ export component SoundLine inherits Rectangle {
 component BarWords inherits VerticalLayout {
     in property <SoundOn> on;
     // One line each, always: the bar is no higher than two. Where nothing may move, a long
-    // one ends in "…", and is whole on its page.
+    // one ends in "…".
     property <bool> goes: on.state == 2 && !Theme.reduce-motion;
     alignment: center;
     spacing: 2px;
@@ -376,7 +376,7 @@ export component SoundNow inherits HorizontalLayout {
         min-width: 0px;
         alignment: center;
         spacing: 3 * root.u;
-        Marquee { text: on.name; font-size: 14 * root.u; font-weight: 700; active: on.state == 2; ground: Theme.surface; }
+        Marquee { text: on.name; font-size: 14 * root.u; font-weight: 700; active: on.state == 2; passes: 2; ground: Theme.surface; }
         Text {
             text: on.state == 4 ? on.trouble : on.state == 1 ? @tr("Connecting…") : on.line != "" ? on.line : on.live ? @tr("On the air") : "";
             color: on.state == 4 ? Theme.bad : Theme.text-dim;
