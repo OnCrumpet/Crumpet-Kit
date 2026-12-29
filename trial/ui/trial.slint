@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard, CoverCard } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -108,6 +108,63 @@ export component Covers inherits Window {
                 reached => { root.reached = i; }
                 seen => { root.seen += 1; }
             }
+        }
+    }
+}
+
+// Large cards in a row that goes on past the window, as an app puts them there: what stands
+// in the row is asked whether it is the one looked for, and says when the keyboard is on it.
+export component Cards inherits Window {
+    preferred-width: 760px;
+    preferred-height: 520px;
+    background: Theme.bg;
+    in property <bool> phone;
+    in property <length> card: 280px;
+    out property <string> opened;
+    out property <int> pressed;
+    // An app's way back, heard where nothing in the page has taken the key.
+    out property <int> back;
+    FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.modifiers.alt && event.text == Key.LeftArrow) {
+                root.back += 1;
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            alignment: start;
+            HorizontalLayout { alignment: start; Button { text: "Above"; } }
+            strip := Strip {
+                count: 6;
+                compact: root.phone;
+                // (Beside the pictures, not the words under them.)
+                arrows-at: 90px;
+                for name[i] in ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"] : ArtCard {
+                    property <bool> sought: strip.seeks(self.x, self.width);
+                    changed sought => { if (self.sought) { strip.land(self.x, self.width); } }
+                    property <bool> called: strip.called == i;
+                    changed called => { if (self.called) { self.take-focus(); } }
+                    changed has-focus => { if (self.has-focus) { strip.reached(i, self.x, self.width); } }
+                    width: root.card;
+                    title: name;
+                    maker: "Somebody";
+                    summary: "What it is for, in as many words as it takes to tell, or as many as there is room for.";
+                    facts: "Open source  ·  Sandboxed";
+                    alert: i == 1 ? "No longer maintained" : "";
+                    thought: "★ 4.2 · 1.2k ratings";
+                    figure: "★ 4.2";
+                    price: i == 0 ? "$9.99" : "Free";
+                    was: i == 0 ? "$19.99" : "";
+                    off: i == 0 ? "−50%" : "";
+                    clicked => { root.opened = name; }
+                    Rectangle { width: parent.art-w; height: parent.art-h; border-radius: 8px; background: Theme.surface-2; }
+                }
+            }
+            HorizontalLayout { alignment: start; Button { text: "Below"; clicked => { root.pressed += 1; } } }
         }
     }
 }
