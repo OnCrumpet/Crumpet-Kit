@@ -2,7 +2,7 @@
 // pictures, stand in where there are more of them than fit beside each other.
 
 import { Theme } from "theme.slint";
-import { Marquee, Sounds } from "widgets.slint";
+import { Marquee, Reach, Sounds } from "widgets.slint";
 
 // A row longer than its page is wide, which shows that it goes on: an arrow at each side
 // there is more on, a shade over what is cut off there, and a dot for each screenful under
@@ -48,8 +48,9 @@ export component Strip inherits Rectangle {
     property <int> pages: root.most <= 1px || flick.width <= 0px ? 1 : min(12, ceil(flick.content-width / flick.width));
     property <int> page: root.pages < 2 ? 0 : round(root.at / root.most * (root.pages - 1));
 
+    // (The gap goes with what comes next that way: one that ends where the page does is whole.)
     public pure function seeks(x: length, width: length) -> bool {
-        return root.seek >= 0px && x <= root.seek && x + width + root.gap > root.seek;
+        return root.seek >= 0px && (root.way > 0 ? x - root.gap <= root.seek && x + width > root.seek : x <= root.seek && x + width + root.gap > root.seek);
     }
     // The one that was cut off at the edge comes in whole: on, it is the first in view;
     // back, the last.
@@ -61,6 +62,8 @@ export component Strip inherits Rectangle {
     function go(to: length) {
         root.aim = clamp(to, 0px, root.most);
         flick.content-x = -root.aim;
+        // (`restart` alone does nothing to a timer that never ran.)
+        gliding.running = true;
         gliding.restart();
     }
     // To the next screenful, or the one before.
@@ -69,17 +72,25 @@ export component Strip inherits Rectangle {
             return;
         }
         root.way = way;
-        root.seek = way > 0 ? root.from + flick.width : max(0px, root.from - 1px);
+        root.seek = way > 0 ? root.from + flick.width + 1px : max(0px, root.from - 1px);
     }
     // The keyboard has come to one of them: it is brought into view, with a part of the one
     // beside it, so that it is seen to go on.
     public function reached(i: int, x: length, width: length) {
+        // (An arrow of a remote only goes by, to see where each is: see below.)
+        if (Reach.going-round) {
+            root.on = i;
+            return;
+        }
         // (Not again as the window comes back to the front: the mouse may have gone on.)
         if (i == root.on && root.called < 0) {
             return;
         }
         root.called = -1;
         root.on = i;
+        root.show(x, width);
+    }
+    function show(x: length, width: length) {
         root.beside = min(48px, max(0px, (flick.width - width) / 2));
         if (x - root.beside < root.from) {
             root.go(x - root.beside);
@@ -88,6 +99,28 @@ export component Strip inherits Rectangle {
         }
     }
     property <length> beside;
+    // An arrow of a remote or a controller goes round every control and then to one of them
+    // (src/around.rs). The row stays where it was meanwhile, though Slint begins to slide to
+    // each; and then comes to the one it went to, if that one is in this row.
+    property <length> kept;
+    property <length> stood;
+    property <bool> been-round;
+    property <int> told: Reach.going-round ? -1 : Reach.tick;
+    changed told => {
+        if (Reach.going-round) {
+            root.kept = root.from;
+            root.stood = root.at;
+            root.been-round = true;
+            return;
+        }
+        if (root.been-round) {
+            root.been-round = false;
+            root.go(root.kept);
+            if (Reach.y >= root.absolute-position.y - 1px && Reach.y < root.absolute-position.y + flick.height) {
+                root.show(Reach.x - root.absolute-position.x + root.stood, Reach.width);
+            }
+        }
+    }
 
     height: flick.height + (root.pages > 1 ? 18px : 0px);
     FocusScope {
@@ -97,6 +130,10 @@ export component Strip inherits Rectangle {
         y: 0px;
         // (Heard from the one of them the keyboard is on.)
         key-pressed(event) => {
+            // (Alt and Left is the way back out of a page.)
+            if (event.modifiers.alt || event.modifiers.control || event.modifiers.meta) {
+                return reject;
+            }
             if (event.text == Key.RightArrow && root.on < root.count - 1) {
                 root.called = root.on + 1;
                 return accept;
@@ -383,6 +420,7 @@ export component ArtCard inherits Rectangle {
         // (A TV's page has the keyboard itself, and says which card the remote is on.)
         enabled: !root.tv;
         focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") {
                 if (!event.repeat) {

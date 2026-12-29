@@ -143,7 +143,10 @@ fn a_theme_gives_each_colour_its_place() {
 }
 
 fn told(trial: &Trial) -> Told {
-    let reach = trial.global::<Reach>();
+    said(trial.global::<Reach>())
+}
+
+fn said(reach: Reach) -> Told {
     Told {
         tick: reach.get_tick(),
         place: Place { x: reach.get_x(), y: reach.get_y(), width: reach.get_width(), height: reach.get_height() },
@@ -384,66 +387,208 @@ fn no_picture_loses_its_sides() {
     assert_eq!(at(365, 40), Rgb8Pixel::default());
 }
 
-/// A row of large cards goes along by its arrows and by the keyboard, and what a card says
-/// is there: the word of caution, and all three of a sale.
-#[test]
-fn a_row_of_large_cards_is_gone_along() {
+fn cards(width: f32) -> Cards {
     i_slint_backend_testing::init_no_event_loop();
     let cards = Cards::new().unwrap();
-    cards.window().set_size(slint::LogicalSize::new(760.0, 420.0));
-    let find = |label: &str| ElementHandle::find_by_accessible_label(&cards, label).next();
-    let settle = || {
-        for _ in 0..4 {
-            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(400));
-        }
-    };
-    let in_view = |name: &str| {
-        // (One that is out of the window altogether is not found at all.)
-        find(&format!("Open {name}")).is_some_and(|card| {
-            let from = card.absolute_position().x;
-            from >= 23.0 && from + card.size().width <= 737.0
-        })
-    };
+    cards.window().set_size(slint::LogicalSize::new(width, 520.0));
+    cards.show().unwrap();
     settle();
+    cards
+}
+
+fn labelled(cards: &Cards, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(cards, label).next()
+}
+
+/// Where this card begins and ends, or nothing where it is out of the window altogether.
+fn card(cards: &Cards, name: &str) -> Option<(f32, f32)> {
+    let card = labelled(cards, &format!("Open {name}"))?;
+    let from = card.absolute_position().x;
+    Some((from.round(), (from + card.size().width).round()))
+}
+
+/// Whether it is in the row from edge to edge. (The row is 24 from the window's.)
+fn in_view(cards: &Cards, name: &str) -> bool {
+    card(cards, name).is_some_and(|(from, to)| from >= 24.0 && to <= 736.0)
+}
+
+fn middle(cards: &Cards, label: &str) -> slint::LogicalPosition {
+    let one = labelled(cards, label).expect(label);
+    let (at, size) = (one.absolute_position(), one.size());
+    slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0)
+}
+
+/// As the mouse presses.
+fn press_at(cards: &Cards, position: slint::LogicalPosition) {
+    let button = slint::platform::PointerEventButton::Left;
+    cards.window().dispatch_event(WindowEvent::PointerMoved { position });
+    cards.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    cards.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(40));
+}
+
+fn key(cards: &Cards, key: Key) {
+    cards.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+    cards.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+}
+
+/// What a card says is there: the word of caution, and all three of a sale.
+#[test]
+fn a_large_card_says_what_it_is_told() {
+    let cards = cards(760.0);
     for words in ["No longer maintained", "Usually $19.99", "−50%", "$9.99"] {
-        assert!(find(words).is_some(), "{words}");
+        assert!(labelled(&cards, words).is_some(), "{words}");
     }
-    assert!(in_view("Alpha") && !in_view("Zeta") && find("Scroll left").is_none());
+}
+
+/// The arrows at the edges, with the mouse and as a screen reader presses them.
+#[test]
+fn a_row_of_large_cards_goes_on_and_back() {
+    let cards = cards(760.0);
+    assert!(in_view(&cards, "Alpha") && !in_view(&cards, "Zeta") && labelled(&cards, "Scroll left").is_none());
     // The one that was cut off comes in whole, as the first.
-    find("Scroll right").unwrap().invoke_accessible_default_action();
+    let right = middle(&cards, "Scroll right");
+    press_at(&cards, right);
     settle();
-    assert_eq!(find("Open Gamma").map(|card| card.absolute_position().x.round()), Some(24.0));
+    assert_eq!(card(&cards, "Gamma"), Some((24.0, 304.0)));
+    // On to the end and past it: nothing under the arrow opens.
+    for _ in 0..5 {
+        press_at(&cards, right);
+        settle();
+    }
+    assert!(in_view(&cards, "Zeta") && labelled(&cards, "Scroll right").is_none());
+    assert_eq!(cards.get_opened(), "");
+    press_at(&cards, middle(&cards, "Open Zeta"));
+    assert_eq!(cards.get_opened(), "Zeta");
     for _ in 0..6 {
-        if let Some(arrow) = find("Scroll right") {
+        if let Some(arrow) = labelled(&cards, "Scroll left") {
             arrow.invoke_accessible_default_action();
             settle();
         }
     }
-    assert!(in_view("Zeta") && find("Scroll right").is_none());
-    find("Open Zeta").unwrap().invoke_accessible_default_action();
-    assert_eq!(cards.get_opened(), "Zeta");
-    while let Some(arrow) = find("Scroll left") {
-        arrow.invoke_accessible_default_action();
+    assert!(in_view(&cards, "Alpha") && labelled(&cards, "Scroll left").is_none());
+    // Two quick presses are two.
+    press_at(&cards, right);
+    press_at(&cards, right);
+    settle();
+    assert!(in_view(&cards, "Zeta"));
+}
+
+/// Where the cards fill the row to the pixel, none is taken for one that is cut off.
+#[test]
+fn a_row_that_its_cards_fill_goes_on_by_all_of_them() {
+    let cards = cards(760.0);
+    cards.set_card(350.0);
+    settle();
+    for first in ["Gamma", "Epsilon"] {
+        press_at(&cards, middle(&cards, "Scroll right"));
         settle();
+        assert_eq!(card(&cards, first), Some((24.0, 374.0)), "{first}");
     }
-    // With the keyboard: Tab comes to the first, and Right goes on from it.
-    let press = |key: Key| {
-        cards.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
-        cards.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+    assert!(labelled(&cards, "Scroll right").is_none());
+    for first in ["Gamma", "Alpha"] {
+        press_at(&cards, middle(&cards, "Scroll left"));
+        settle();
+        assert_eq!(card(&cards, first), Some((24.0, 374.0)), "{first}");
+    }
+}
+
+/// With the keyboard: Tab comes to the first, and Right and Left go on from it, also when
+/// they are pressed faster than the row slides.
+#[test]
+fn the_arrow_keys_go_along_a_row_of_large_cards() {
+    let cards = cards(760.0);
+    key(&cards, Key::Tab);
+    key(&cards, Key::Tab);
+    for name in ["Beta", "Gamma", "Delta"] {
+        key(&cards, Key::RightArrow);
+        settle();
+        assert!(in_view(&cards, name), "{name}");
+        // (With a part of the next one beside it: Slint by itself stops at the edge.)
+        assert!(card(&cards, name).unwrap().1 <= 688.0, "{name}");
+    }
+    key(&cards, Key::Return);
+    assert_eq!(cards.get_opened(), "Delta");
+    // Alt and Left is the app's.
+    let alt: slint::SharedString = Key::Alt.into();
+    cards.window().dispatch_event(WindowEvent::KeyPressed { text: alt.clone() });
+    key(&cards, Key::LeftArrow);
+    cards.window().dispatch_event(WindowEvent::KeyReleased { text: alt });
+    settle();
+    key(&cards, Key::Return);
+    assert_eq!((cards.get_back(), cards.get_opened().as_str()), (1, "Delta"));
+    for way in [Key::LeftArrow, Key::LeftArrow, Key::LeftArrow, Key::RightArrow, Key::RightArrow] {
+        key(&cards, way);
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(40));
+    }
+    settle();
+    key(&cards, Key::Return);
+    assert_eq!(cards.get_opened(), "Gamma");
+    assert!(in_view(&cards, "Gamma"));
+}
+
+/// With a remote or a controller: into the row, along it, and out of it again, and the row
+/// is where it was after an arrow that only looked round.
+#[test]
+fn a_remote_goes_through_a_row_of_large_cards() {
+    let cards = cards(760.0);
+    let arrow = |way: Way, fresh: bool| {
+        cards.global::<Reach>().set_going_round(true);
+        settle();
+        step(
+            &cards,
+            way,
+            fresh,
+            true,
+            |cards| said(cards.global::<Reach>()),
+            |cards| cards.global::<Reach>().set_going_round(false),
+        );
         settle();
     };
-    press(Key::Tab);
-    for name in ["Beta", "Gamma", "Delta"] {
-        press(Key::RightArrow);
-        assert!(in_view(name), "{name}");
-        // (With a part of the next one beside it: Slint by itself stops at the edge.)
-        let card = find(&format!("Open {name}")).unwrap();
-        assert!(card.absolute_position().x + card.size().width <= 689.0, "{name}");
+    let opened = || {
+        key(&cards, Key::Return);
+        settle();
+        cards.get_opened().to_string()
+    };
+    arrow(Way::Down, true);
+    arrow(Way::Down, false);
+    assert_eq!(opened(), "Alpha");
+    assert_eq!(card(&cards, "Alpha"), Some((24.0, 304.0)));
+    arrow(Way::Down, false);
+    key(&cards, Key::Return);
+    settle();
+    assert_eq!((cards.get_pressed(), card(&cards, "Alpha")), (1, Some((24.0, 304.0))), "the button below");
+    arrow(Way::Up, false);
+    for name in ["Beta", "Gamma", "Delta", "Epsilon", "Zeta"] {
+        arrow(Way::Right, false);
+        assert_eq!(opened(), name);
+        assert!(in_view(&cards, name), "{name}");
     }
-    press(Key::Return);
-    assert_eq!(cards.get_opened(), "Delta");
-    // A finger moves it on a phone.
+    // Out of it from the far end, which stays in view.
+    arrow(Way::Down, false);
+    key(&cards, Key::Return);
+    settle();
+    assert_eq!(cards.get_pressed(), 2);
+    assert!(in_view(&cards, "Zeta"));
+}
+
+/// A finger moves it on a phone, and opens nothing by that.
+#[test]
+fn a_finger_moves_a_row_of_large_cards() {
+    let cards = cards(760.0);
     cards.set_phone(true);
     settle();
-    assert!(find("Scroll right").is_none() && find("Scroll left").is_none());
+    assert!(labelled(&cards, "Scroll right").is_none() && labelled(&cards, "Scroll left").is_none());
+    let button = slint::platform::PointerEventButton::Left;
+    let y = middle(&cards, "Open Alpha").y;
+    let at = |x: f32| slint::LogicalPosition::new(x, y);
+    cards.window().dispatch_event(WindowEvent::PointerPressed { position: at(600.0), button });
+    for x in (100..600).rev().step_by(50) {
+        cards.window().dispatch_event(WindowEvent::PointerMoved { position: at(x as f32) });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(16));
+    }
+    cards.window().dispatch_event(WindowEvent::PointerReleased { position: at(100.0), button });
+    settle();
+    assert_eq!(cards.get_opened(), "");
+    assert!(card(&cards, "Alpha").is_none_or(|(from, _)| from < -100.0));
 }
