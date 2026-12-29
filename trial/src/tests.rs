@@ -417,8 +417,12 @@ fn the_bar_has_the_same_buttons_on_a_phone() {
             ("Forward 30 seconds", "skip 30"),
             ("Save it", "keep"),
             ("Open in another player", "elsewhere"),
+            // On a wide bar its name leads there.
+            (if compact { "Every episode" } else { "What it is" }, "show"),
             ("Stop", "stop"),
         ] {
+            let label = if label == "What it is" { window.get_on().name.to_string() } else { label.to_string() };
+            let label = label.as_str();
             named(&window, label).unwrap_or_else(|| panic!("no {label:?}")).invoke_accessible_default_action();
             assert_eq!(window.get_told(), told);
         }
@@ -434,7 +438,7 @@ fn a_station_cannot_be_wound() {
         window.set_open(true);
         settle();
         assert!(named(&window, "Saved: press to let go of it").is_some());
-        for label in ["Back 15 seconds", "Forward 30 seconds", "How far along it is"] {
+        for label in ["Back 15 seconds", "Forward 30 seconds", "How far along it is", "Every episode"] {
             assert!(named(&window, label).is_none(), "{label:?} is there");
         }
     }
@@ -540,7 +544,15 @@ fn tiles_and_episodes_are_pressed() {
 fn a_remote_has_the_bars_buttons() {
     i_slint_backend_testing::init_no_event_loop();
     let has = |window: &FromTheSofa, label: &str| ElementHandle::find_by_accessible_label(window, label).next();
-    let buttons = ["Back 15 seconds", "Pause", "Forward 30 seconds", "Save it", "Open in another player", "Stop"];
+    let buttons = [
+        "Back 15 seconds",
+        "Pause",
+        "Forward 30 seconds",
+        "Save it",
+        "Open in another player",
+        "Stop",
+        "Every episode",
+    ];
     let window = FromTheSofa::new().unwrap();
     window.set_on(on_air(false));
     window.show().unwrap();
@@ -552,5 +564,5 @@ fn a_remote_has_the_bars_buttons() {
     window.set_on(on_air(true));
     settle();
     assert!(has(&window, "Back 15 seconds").is_none() && has(&window, "Forward 30 seconds").is_none());
-    assert!(has(&window, "Stop").is_some());
+    assert!(has(&window, "Stop").is_some() && has(&window, "Every episode").is_none());
 }

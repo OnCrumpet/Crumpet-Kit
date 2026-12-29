@@ -37,7 +37,7 @@ pub fn on_air(live: bool) -> SoundOn {
     if live {
         return on;
     }
-    SoundOn { at: 0.4, time: "12:40".into(), left: "-19:05".into(), ..on }
+    SoundOn { at: 0.4, time: "12:40".into(), left: "-19:05".into(), from: "Every episode".into(), ..on }
 }
 
 #[cfg(test)]
