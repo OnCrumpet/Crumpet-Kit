@@ -55,6 +55,7 @@ export component Cover inherits Rectangle {
     if !root.shown && !root.wide-shown && !root.round && root.figure >= 0 : Sleeve {
         width: parent.width;
         height: parent.height;
+        border-radius: root.border-radius;
         name: root.name;
         tint: root.tint;
         ink: root.ink;

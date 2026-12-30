@@ -22,16 +22,19 @@ export component Sleeve inherits Rectangle {
     property <int> turn: mod(floor(max(0, root.figure) / root.kinds), 5);
     property <color> paper: root.tint.mix(#10131a, 0.4).with-alpha(1);
     property <color> half: root.ink.mix(root.paper, 0.45).with-alpha(1);
+    // The figure keeps off the paper's edge by as much as its round corners take away: without
+    // a graphics card Slint cuts straight, and what is drawn there would stick out of them.
+    property <length> edge: 0.3 * root.border-radius;
     // The figure's room is above the words, and it never comes under them.
-    property <length> art: max(0px, root.height - words.height - 1.4 * root.font-size);
+    property <length> art: max(0px, root.height - words.height - 1.4 * root.font-size - root.edge);
     property <length> unit: root.width / 12;
     clip: true;
     background: root.paper;
     accessible-role: none;
     Rectangle {
-        x: 0px;
-        y: 0px;
-        width: root.width;
+        x: root.edge;
+        y: root.edge;
+        width: root.width - 2 * root.edge;
         height: root.art;
         clip: true;
         // A sun going down.
