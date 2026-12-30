@@ -215,6 +215,10 @@ export component ChoiceChip inherits Rectangle {
     // It is chosen or not, and a screen reader says which. Off for one that only does
     // something ("Search", "New list").
     in property <bool> choice: true;
+    // Where it is given less room than its words need, they are cut short with "…". Else it
+    // keeps its width, whatever that does to the row it is in.
+    in property <bool> shortens;
+    min-width: root.shortens ? 64px : words.preferred-width + 28px;
     callback clicked;
     forward-focus: fs;
     height: 32px;
@@ -260,13 +264,14 @@ export component ChoiceChip inherits Rectangle {
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
-        Text {
+        words := Text {
             text: root.text;
             font-family: root.font-family;
             color: selected ? Theme.on-accent : Theme.text;
             font-size: Theme.text-body;
             font-weight: 600;
             vertical-alignment: center;
+            overflow: elide;
         }
     }
 }

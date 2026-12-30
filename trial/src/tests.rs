@@ -1125,7 +1125,7 @@ fn a_song_is_pressed_only_where_it_opens_something() {
     assert_ne!(records.get_pressed(), 3);
 }
 
-/// On a TV the page has the keyboard: a song never takes it, and says when the remote is on it.
+/// On a TV the page has the keyboard: a song never takes it.
 #[test]
 fn a_song_on_a_tv_leaves_the_keyboard_to_the_page() {
     i_slint_backend_testing::init_no_event_loop();
