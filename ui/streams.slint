@@ -67,7 +67,7 @@ export component StreamsHead inherits Head {
 export component TvStreamsHead inherits TvHead {
     in property <string> on: "Twitch"; // (not shown)
     in property <string> and-on;
-    text: (root.and-on == "" ? @tr("Live now on {}", root.on) : @tr("Live now on {} and {}", root.on, root.and-on)) + ". " + @tr("Each opens where it is streamed. Nobody at Crumpet chooses or checks them.");
+    text: (root.and-on == "" ? @tr("Live now on {}", root.on) : @tr("Live now on {} and {}", root.on, root.and-on)) + "  ·  " + @tr("Each opens where it is streamed. Nobody at Crumpet chooses or checks them.");
 }
 
 // The same above videos, which are all from one channel.
@@ -79,7 +79,7 @@ export component VideosHead inherits Head {
 
 export component TvVideosHead inherits TvHead {
     in property <string> channel;
-    text: @tr("Videos on YouTube") + ". " + (root.channel == "" ? @tr("Each opens on YouTube.") : @tr("From the channel {}. Each opens on YouTube.", root.channel));
+    text: @tr("Videos on YouTube") + "  ·  " + (root.channel == "" ? @tr("Each opens on YouTube.") : @tr("From the channel {}. Each opens on YouTube.", root.channel));
 }
 
 // Before the first videos: YouTube wants its terms agreed to by whoever is shown any.
