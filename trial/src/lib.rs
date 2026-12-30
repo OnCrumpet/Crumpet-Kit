@@ -4,7 +4,7 @@
 
 slint::include_modules!();
 
-use crumpet_kit::ui::{SafetyFact, SafetyPermission, StreamLook, ToRead};
+use crumpet_kit::ui::{SafetyFact, SafetyPermission, SoundOn, StreamLook, ToRead};
 use slint::{ModelRc, VecModel};
 
 /// Made-up facts, for the marks and their rows.
@@ -71,6 +71,25 @@ pub fn to_read() -> ModelRc<ToRead> {
         one("The video service's terms", "https://example.com/terms"),
         one("Its privacy policy", "https://example.com/privacy"),
     ]))
+}
+
+/// Something made up that plays: a station, or half an episode.
+pub fn on_air(live: bool) -> SoundOn {
+    let on = SoundOn {
+        name: if live { "Radio of the North" } else { "The first episode, which has a name that is longer" }.into(),
+        line: if live { "Somebody - A song" } else { "A show" }.into(),
+        initials: "RN".into(),
+        tint: slint::Color::from_rgb_u8(0x30, 0x53, 0x9a),
+        state: 2,
+        live,
+        can_keep: true,
+        kept: live,
+        ..Default::default()
+    };
+    if live {
+        return on;
+    }
+    SoundOn { at: 0.4, time: "12:40".into(), left: "-19:05".into(), from: "Every episode".into(), ..on }
 }
 
 #[cfg(test)]

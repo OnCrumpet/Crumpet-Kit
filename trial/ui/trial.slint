@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk, SoundOn, PlayerBar, PlayerKeys, SoundNow, SoundTile, SoundRow } from "@CrumpetKit";
 
 export { Gifts, Theme, Sounds, SystemKeyboard, Reach }
 
@@ -220,5 +220,66 @@ export component GivenTv inherits Window {
         focused: root.focused;
         told: 90;
         chosen(i) => { root.chosen = i; }
+    }
+}
+
+// The parts for sound, as an app has them: tiles, a list, and the bar at the bottom.
+export component Listening inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 900px;
+    preferred-height: 560px;
+    background: Theme.bg;
+    in property <SoundOn> on;
+    in property <bool> compact;
+    in property <image> picture;
+    out property <string> told;
+    in-out property <bool> open <=> bar.open;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            SoundTile { width: 150px; name: "Radio of the North"; line: "Norway · 128 kbps"; initials: "RN"; tint: #30539a; playing: true; clicked => { root.told = "tile"; } }
+            SoundTile { width: 150px; name: "A show with quite a long name"; line: "Somebody"; initials: "AS"; tint: #6a4d91; kept: true; picture: root.picture; }
+            SoundTile { width: 150px; remote: true; focused: true; name: "On a remote, a long name too"; line: "Jazz"; initials: "OR"; tint: #0d740a; }
+        }
+        SoundRow { name: "The first episode"; line: "12 December · 31 min left"; about: "What it is about, in as many words as somebody found right for it, which may be more than fit.\n\nWho made it.\n\nWho paid for it.\n\nWhere there is more of it."; at: 0.4; play => { root.told = "play"; } mark(is) => { root.told = is ? "heard" : "not heard"; } }
+        SoundRow { name: "One that was heard"; line: "5 December · 40 min"; heard: true; state: 0; mark(is) => { root.told = is ? "heard" : "not heard"; } }
+    }
+    bar := PlayerBar {
+        y: parent.height - self.height;
+        on: root.on;
+        compact: root.compact;
+        toggle => { root.told = "toggle"; }
+        skip(by) => { root.told = "skip " + by; }
+        sought(to) => { root.told = "to " + round(to * 100); }
+        keep => { root.told = "keep"; }
+        show => { root.told = "show"; }
+        elsewhere => { root.told = "elsewhere"; }
+        stop => { root.told = "stop"; }
+    }
+}
+
+// The same, as a TV's page has them: buttons for a remote, and what is on beside them.
+export component FromTheSofa inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 960px;
+    preferred-height: 300px;
+    background: Theme.bg;
+    in property <SoundOn> on;
+    in property <int> focused: 1;
+    out property <int> pressed: -1;
+    HorizontalLayout {
+        padding: 30px;
+        spacing: 30px;
+        PlayerKeys { u: 1.4px; on: root.on; focused: root.focused; pressed(key) => { root.pressed = key; } }
+        Rectangle {
+            width: 340px;
+            border-radius: 16px;
+            background: Theme.surface;
+            SoundNow { x: 14px; width: parent.width - 28px; u: 1.4px; on: root.on; }
+        }
     }
 }
