@@ -124,8 +124,9 @@ component Price inherits Rectangle {
     in property <Giveaway> one;
     in property <length> font-size;
     property <bool> cut: all.preferred-width * 0.72 <= root.width;
-    // (Letters are not exactly as much narrower as they are smaller.)
-    property <float> fits: clamp((root.width - 2px) / max(1px, root.cut ? all.preferred-width : bare.preferred-width), 0.5, 1);
+    // (Letters are not exactly as much narrower as they are smaller, on a Mac least of all, and
+    // each of the three words is a whole number of pixels wide.)
+    property <float> fits: clamp((root.width * 0.985 - 3px) / max(1px, root.cut ? all.preferred-width : bare.preferred-width), 0.5, 1);
     min-width: 0px;
     min-height: all.preferred-height;
     preferred-height: self.min-height;
