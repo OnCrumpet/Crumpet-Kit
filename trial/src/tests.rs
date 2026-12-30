@@ -607,7 +607,7 @@ fn a_row_on_a_page_that_scrolls_comes_to_its_card() {
     settle();
     arrow_in(&cards, Way::Right, false, 1);
     settle();
-    cards.set_scrolls(300.0);
+    cards.set_scrolls(-60.0);
     arrow_in(&cards, Way::Right, false, 1);
     settle();
     key(&cards, Key::Return);
