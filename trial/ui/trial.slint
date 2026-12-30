@@ -90,7 +90,7 @@ export component Listening inherits Window {
             SoundTile { width: 150px; name: "A show with quite a long name"; line: "Somebody"; initials: "AS"; tint: #6a4d91; kept: true; picture: root.picture; }
             SoundTile { width: 150px; remote: true; focused: true; name: "On a remote, a long name too"; line: "Jazz"; initials: "OR"; tint: #0d740a; }
         }
-        SoundRow { name: "The first episode"; line: "12 December · 31 min left"; about: "What it is about, in as many words as somebody found right for it, which may be more than fit."; at: 0.4; play => { root.told = "play"; } mark(is) => { root.told = is ? "heard" : "not heard"; } }
+        SoundRow { name: "The first episode"; line: "12 December · 31 min left"; about: "What it is about, in as many words as somebody found right for it, which may be more than fit.\n\nWho made it.\n\nWho paid for it.\n\nWhere there is more of it."; at: 0.4; play => { root.told = "play"; } mark(is) => { root.told = is ? "heard" : "not heard"; } }
         SoundRow { name: "One that was heard"; line: "5 December · 40 min"; heard: true; state: 0; mark(is) => { root.told = is ? "heard" : "not heard"; } }
     }
     bar := PlayerBar {

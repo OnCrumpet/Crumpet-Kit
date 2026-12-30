@@ -390,7 +390,7 @@ export component SoundNow inherits HorizontalLayout {
             color: on.state == 4 ? Theme.bad : Theme.text-dim;
             font-size: 12 * root.u;
             wrap: word-wrap;
-            max-height: self.font-size * 2.9;
+            max-lines: 2;
             overflow: elide;
             accessible-live-region: on.state == 4 ? AccessibleLiveness.polite : AccessibleLiveness.off;
         }
@@ -507,7 +507,7 @@ export component SoundRow inherits Rectangle {
     in property <string> name;
     // When it came out and how long it is, or how much is left.
     in property <string> line;
-    // One paragraph (`crumpet_fetch::listen::line`): of more, all are drawn, over what is below.
+    // Two lines of it are shown. (`crumpet_fetch::listen::line` makes one paragraph of many.)
     in property <string> about;
     // How far it was heard, from 0 to 1. Heard to its end, it is told by a tick.
     in property <float> at;
@@ -544,14 +544,14 @@ export component SoundRow inherits Rectangle {
             padding-top: 10 * root.u;
             padding-bottom: 12 * root.u;
             spacing: 3 * root.u;
-            Text { text: root.name; color: root.heard && root.state == 0 ? Theme.text-dim : Theme.text; font-size: 14 * root.u; font-weight: 600; wrap: word-wrap; max-height: self.font-size * 2.9; overflow: elide; }
+            Text { text: root.name; color: root.heard && root.state == 0 ? Theme.text-dim : Theme.text; font-size: 14 * root.u; font-weight: 600; wrap: word-wrap; max-lines: 2; overflow: elide; }
             HorizontalLayout {
                 spacing: 6 * root.u;
                 alignment: start;
                 if root.heard : VerticalLayout { alignment: center; Image { width: 13 * root.u; height: self.width; source: @image-url("icons/check.svg"); colorize: Theme.ok; accessible-role: none; } }
                 Text { text: root.line; color: Theme.text-dim; font-size: 12 * root.u; }
             }
-            if root.about != "" : Text { text: root.about; color: Theme.text-dim; font-size: 13 * root.u; wrap: word-wrap; max-height: self.font-size * 2.9; overflow: elide; }
+            if root.about != "" : Text { text: root.about; color: Theme.text-dim; font-size: 13 * root.u; wrap: word-wrap; max-lines: 2; overflow: elide; }
             if root.at > 0 && !root.heard : VerticalLayout {
                 padding-top: 4 * root.u;
                 Rectangle {

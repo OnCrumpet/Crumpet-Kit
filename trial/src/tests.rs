@@ -538,6 +538,16 @@ fn tiles_and_episodes_are_pressed() {
     assert_eq!((of("Mark as heard"), of("Play")), ("The first episode".into(), "The first episode".into()));
 }
 
+/// What makers write about an episode is often long: two lines of it are shown.
+#[test]
+fn an_episodes_words_take_two_lines() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = listening(false, true);
+    let row = |label: &str| named(&window, label).unwrap().size().height;
+    let (words, none) = (row("The first episode"), row("One that was heard"));
+    assert!(words > none + 20.0 && words < none + 55.0, "{words} beside {none}");
+}
+
 /// A remote's buttons tell which one was pressed, say in words what the one it is on does,
 /// and leave out what a station cannot do.
 #[test]
