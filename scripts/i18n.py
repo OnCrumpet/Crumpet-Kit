@@ -16,5 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # last one says where it does not search.
 MESSAGES = ["space", "delete", "search", "shift", "enter", "done", "New line", "Write it on your phone"]
 
+# What src/streams.rs counts.
+COUNTED = [("{n} viewer", "{n} viewers")]
+
 if __name__ == "__main__":
-    words.gather(ROOT, os.path.join(ROOT, "i18n"), words.shared()["slint"], MESSAGES, [])
+    words.gather(ROOT, os.path.join(ROOT, "i18n"), words.shared()["slint"], MESSAGES, COUNTED)

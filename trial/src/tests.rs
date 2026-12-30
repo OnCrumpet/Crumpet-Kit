@@ -1,6 +1,10 @@
-use crate::{Cards, Pictures, Reach, Sounds, SystemKeyboard, Theme, Trial};
+use crate::{
+    on_air, Cards, FromTheSofa, Given, GivenTv, Listening, Pictures, Reach, Sounds, Streams, SystemKeyboard, Theme,
+    Trial, Videos,
+};
 use crumpet_kit::around::{step, Place, Told, Way};
-use i_slint_backend_testing::ElementHandle;
+use crumpet_kit::ui::{Gifts, Giveaway};
+use i_slint_backend_testing::{ElementHandle, ElementRoot};
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Key, Platform, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, Image, PhysicalSize, PlatformError, Rgb8Pixel, SharedPixelBuffer};
@@ -343,6 +347,92 @@ fn the_button_of_an_empty_page_has_the_keyboard_when_got_about_by_keys() {
     }
 }
 
+/// A global that an app may import is Kit's own compiled one, which knows no language of the
+/// app's: words in it would stay English on every screen. They belong in a component.
+#[test]
+fn nothing_an_app_reads_from_a_global_is_in_words() {
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
+    let mut globals = 0;
+    for file in std::fs::read_dir(ui).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension() != Some("slint".as_ref()) {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+        for global in text.split("\nexport global ").skip(1) {
+            globals += 1;
+            let body = global.split("\n}").next().unwrap();
+            assert!(!body.contains("@tr("), "{}: {}", path.display(), body.lines().next().unwrap());
+        }
+    }
+    assert!(globals >= 4, "found only {globals}: are they written another way now?");
+}
+
+/// Who streams a game: each card says who, what and how many, opens its own stream, and
+/// on a TV the one the remote is on is the one a screen reader is told of.
+#[test]
+fn a_streams_card_opens_that_stream() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = Streams::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(760.0, 720.0));
+    window.set_streams(crate::streams());
+    let cards = |name: &str| -> Vec<ElementHandle> {
+        let service = if name == "Trailmix" { "Kick" } else { "Twitch" };
+        ElementHandle::find_by_accessible_label(&window, &format!("Watch {name} on {service}")).collect()
+    };
+    // The desk's first, then the TV's.
+    let [desk, tv] = &cards("Trailmix")[..] else { panic!("not one of each") };
+    assert!(desk.accessible_description().unwrap().starts_with("Kick  ·  312 viewers  ·  Deutsch. Every achievement"));
+    desk.invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 1);
+    tv.invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 101);
+    let quiet = &cards("The Slow and Quiet Sunday Morning Company")[0];
+    assert_eq!(quiet.accessible_description().unwrap(), "Twitch  ·  1 viewer", "no title, nothing said of one");
+
+    // On a TV the one the remote is on is the one a screen reader is told of, and only it.
+    let told = |name: &str| cards(name).iter().map(|card| card.accessible_item_index()).collect::<Vec<_>>();
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, None], [None, None]]);
+    window.set_focused(1);
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, None], [None, Some(7)]]);
+    window.set_focused(0);
+    assert_eq!([told("Lantern Lena"), told("Trailmix")], [[None, Some(7)], [None, None]]);
+
+    // Three beside each other in a wide window, one below the other on a phone, and all
+    // of them inside what holds them.
+    let desk = |name: &str| (cards(name)[0].absolute_position(), cards(name)[0].size());
+    let (first, last) = (desk("Lantern Lena"), desk("The Slow and Quiet Sunday Morning Company"));
+    assert!(first.0.y == last.0.y && last.0.x > first.0.x);
+    window.window().set_size(slint::LogicalSize::new(380.0, 1600.0));
+    let (first, last) = (desk("Lantern Lena"), desk("The Slow and Quiet Sunday Morning Company"));
+    assert!(first.0.x == last.0.x && last.0.y > first.0.y + first.1.height);
+    let end = last.0.y + last.1.height - first.0.y;
+    assert!((end - window.get_cards_tall()).abs() < 1.0, "{end} of {}", window.get_cards_tall());
+}
+
+/// A video's card opens that video, its long name has two lines and a card no higher for
+/// it, and before the first each thing to agree to can be read.
+#[test]
+fn a_videos_card_opens_it_and_what_is_agreed_to_can_be_read_first() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = Videos::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(760.0, 860.0));
+    window.set_videos(crate::videos());
+    window.set_to_read(crate::to_read());
+    let found = |label: &str| ElementHandle::find_by_accessible_label(&window, label).collect::<Vec<_>>();
+    let cards = |name: &str| found(&format!("Watch {name} on YouTube"));
+    let long = "The way back down: every change in the winter update, and what comes after it";
+    assert_eq!(cards(long).len(), 2, "a desk's and a TV's");
+    cards(long)[0].invoke_accessible_default_action();
+    assert_eq!(window.get_pressed(), 1);
+    assert_eq!(cards("Launch trailer")[0].size(), cards(long)[0].size());
+
+    found("Its privacy policy")[0].invoke_accessible_default_action();
+    assert_eq!((window.get_opened().as_str(), window.get_agreed()), ("https://example.com/privacy", false));
+    found("Agree and show videos")[0].invoke_accessible_default_action();
+    assert!(window.get_agreed());
+}
+
 /// What draws a window into memory, to look at its pixels.
 struct Drawn(Rc<MinimalSoftwareWindow>);
 
@@ -634,4 +724,416 @@ fn a_finger_moves_a_row_of_large_cards() {
     settle();
     assert_eq!(cards.get_opened(), "");
     assert!(card(&cards, "Alpha").is_none_or(|(from, _)| from < -100.0));
+}
+
+/// So many things given away, the first with an hour left and all with long names and prices.
+fn given_away(count: usize) -> slint::ModelRc<Giveaway> {
+    let one = |at: usize| Giveaway {
+        id: format!("id{at}").into(),
+        name: format!("Lantern Keepers of the Northern Shore, Part {at}").into(),
+        line: "Light the way home along a river that is longer every night, one lantern at a time.".into(),
+        store: "A Store With A Name".into(),
+        hue: 1,
+        was: "CDN$ 79.98".into(),
+        left_in: [2, 1, 1, 3][at.min(3)],
+        left: if at == 0 { 1 } else { 12 },
+        ..Default::default()
+    };
+    slint::ModelRc::new(slint::VecModel::from((0..count).map(one).collect::<Vec<_>>()))
+}
+
+type Box4 = (f32, f32, f32, f32);
+
+fn place(one: &ElementHandle) -> Box4 {
+    let (at, size) = (one.absolute_position(), one.size());
+    (at.x, at.y, at.x + size.width, at.y + size.height)
+}
+
+fn within(inner: Box4, outer: Box4) -> bool {
+    inner.0 >= outer.0 - 0.5 && inner.1 >= outer.1 - 0.5 && inner.2 <= outer.2 + 0.5 && inner.3 <= outer.3 + 0.5
+}
+
+/// Each says that it is free, what it usually costs and how long is left, and is chosen by
+/// its id; and all of them can be asked for where only some are shown.
+#[test]
+fn what_is_given_away_says_what_it_saves_and_until_when() {
+    i_slint_backend_testing::init_no_event_loop();
+    let page = Given::new().unwrap();
+    page.show().unwrap();
+    assert_eq!(page.get_needs(), 0.0, "no room is taken where nothing is given away");
+    page.set_games(given_away(8));
+    settle();
+    let named = |label: &str| ElementHandle::find_by_accessible_label(&page, label).next();
+    let first = named("Lantern Keepers of the Northern Shore, Part 0").unwrap();
+    let said = first.accessible_description().unwrap();
+    assert_eq!(said, "Free. Usually CDN$ 79.98. Ends in 1 hour. A Store With A Name");
+    let third = named("Lantern Keepers of the Northern Shore, Part 2").unwrap();
+    assert!(third.accessible_description().unwrap().contains("Ends in 12 days"));
+    third.invoke_accessible_default_action();
+    assert_eq!(page.get_chosen(), "id2");
+    first.invoke_accessible_default_action();
+    assert_eq!(page.get_chosen(), "id0");
+    named("See all 8").unwrap().invoke_accessible_default_action();
+    assert_eq!(page.get_all_asked(), 1);
+    // All of them are there: nothing more to see.
+    page.set_games(given_away(4));
+    settle();
+    assert!(named("Lantern Keepers of the Northern Shore, Part 3").is_some());
+    assert!(ElementHandle::find_by_element_type_name(&page, "ChoiceChip").next().is_none());
+}
+
+/// "Ends within the hour" as long as a language makes it.
+const LONG_TIME: &str = "Noch unter 1 Stunde";
+
+/// Has it room for the longest words, drawn no smaller than 0.72 of this size? (Each letter is
+/// half as wide as it is high here, and the clock before them takes 1.4 of the height.)
+fn is_whole(time: &ElementHandle, size: f32) -> bool {
+    let words = LONG_TIME.chars().count() as f32 * 0.5 + 1.4;
+    time.size().width + 0.5 >= words * size * 0.72
+}
+
+/// Is all that is said of one of them inside it, and the time not cut short?
+fn words_are_within(one: &ElementHandle, what: &str) {
+    let mine = place(one);
+    let parts = |of: &ElementHandle, kind: &str| of.query_descendants().match_inherits(kind).find_all();
+    for part in ["Price", "TimeLeft", "FromStore", "Marquee"].iter().flat_map(|kind| parts(one, kind)) {
+        assert!(within(place(&part), mine), "{what}: {:?} in {mine:?}", place(&part));
+    }
+    // In each of these the last is drawn, and those before it measure.
+    for price in parts(one, "Price") {
+        for words in parts(parts(&price, "Cost").last().unwrap(), "Text") {
+            let label = words.accessible_label().unwrap_or_default();
+            assert!(within(place(&words), place(&price)), "{what}: {label:?} {:?} in {mine:?}", place(&words));
+        }
+    }
+    let times = parts(one, "TimeLeft");
+    assert_eq!(times.len(), 1, "{what}: how long is left");
+    assert!(is_whole(&times[0], 12.0), "{what}: {:?}", times[0].size());
+}
+
+/// However wide the page is and however many there are, each has a place of its own, inside
+/// the banner, and its words are inside that place.
+#[test]
+fn what_is_given_away_fits_on_every_page() {
+    i_slint_backend_testing::init_no_event_loop();
+    // How many are shown of so many, at each width.
+    let shown = |width: i32, count: usize| match width {
+        320 | 412 => count.min(4),
+        640 | 760 => [1, 2, 3, 4, 5, 5, 5, 5][count - 1],
+        900 | 1180 => count.min(4),
+        _ => [1, 2, 3, 4, 5, 5, 7, 7][count - 1],
+    };
+    for (width, compact) in
+        [(320, true), (412, true), (640, false), (760, false), (900, false), (1180, false), (1700, false)]
+    {
+        for count in 1..=8 {
+            let page = Given::new().unwrap();
+            page.set_compact(compact);
+            page.set_games(given_away(count));
+            page.global::<Gifts>().set_long_words(LONG_TIME.into());
+            page.window().set_size(slint::LogicalSize::new(width as f32, 1400.0));
+            page.show().unwrap();
+            settle();
+            let what = format!("{count} on {width}");
+            let whole = (0.0, 0.0, width as f32, page.get_needs());
+            // (Not the one that only measures how high a line is.)
+            let all: Vec<ElementHandle> = ["GiftLead", "GiftLine"]
+                .iter()
+                .flat_map(|kind| page.root_element().query_descendants().match_inherits(*kind).find_all())
+                .filter(|one| one.accessible_label().is_some_and(|name| !name.is_empty()))
+                .collect();
+            assert_eq!(all.len(), shown(width, count), "{what}");
+            let more = page.root_element().query_descendants().match_inherits("ChoiceChip").find_all();
+            assert_eq!(!more.is_empty(), all.len() < count, "{what}: all of them can be asked for");
+            for (at, one) in all.iter().enumerate() {
+                let mine = place(one);
+                assert!(within(mine, whole), "{what}: {mine:?} in {whole:?}");
+                for other in &all[..at] {
+                    let other = place(other);
+                    let apart = mine.0 >= other.2 || other.0 >= mine.2 || mine.1 >= other.3 || other.1 >= mine.3;
+                    assert!(apart, "{what}: {mine:?} lies on {other:?}");
+                }
+                words_are_within(one, &what);
+            }
+        }
+    }
+}
+
+/// On a TV the one the remote is on is in sight whole, whichever it is and however large the
+/// text, and it alone is the one a screen reader is told of.
+#[test]
+fn on_a_tv_the_giveaway_the_remote_is_on_is_in_sight() {
+    i_slint_backend_testing::init_no_event_loop();
+    for (width, height, text) in [(1920.0, 1080.0, 1.0), (1280.0, 800.0, 1.0), (1920.0, 1080.0, 1.4)] {
+        for count in [1, 2, 3, 8] {
+            let tv = GivenTv::new().unwrap();
+            tv.set_text_size(text);
+            tv.set_games(given_away(count));
+            tv.global::<Gifts>().set_long_words(LONG_TIME.into());
+            tv.window().set_size(slint::LogicalSize::new(width, height));
+            tv.show().unwrap();
+            for at in (0..count).chain((0..count).rev()) {
+                tv.set_at(at as i32);
+                settle();
+                let banner =
+                    tv.root_element().query_descendants().match_inherits("TvGiveawayBanner").find_first().unwrap();
+                let name = format!("Lantern Keepers of the Northern Shore, Part {at}");
+                let on = banner.query_descendants().match_inherits("TvGift").find_all();
+                let on =
+                    on.iter().find(|one| one.accessible_label().is_some_and(|label| label == name.as_str())).unwrap();
+                assert!(
+                    within(place(on), place(&banner)),
+                    "{at} of {count} on {width}: {:?} in {:?}",
+                    place(on),
+                    place(&banner)
+                );
+                let told = banner.query_descendants().match_inherits("TvGift").find_all();
+                let told: Vec<_> = told.iter().filter(|one| one.accessible_item_index() == Some(90)).collect();
+                assert_eq!(told.len(), 1, "one is told of");
+                assert_eq!(told[0].accessible_label().unwrap(), name.as_str());
+                for time in banner.query_descendants().match_inherits("TimeLeft").find_all() {
+                    assert!(is_whole(&time, 12.5 * height / 540.0 * text), "{:?} on {width}", time.size());
+                }
+                on.invoke_accessible_default_action();
+                assert_eq!(tv.get_chosen(), at as i32);
+            }
+        }
+    }
+}
+
+fn listening(live: bool, compact: bool) -> Listening {
+    let window = Listening::new().unwrap();
+    window.window().set_size(slint::LogicalSize::new(if compact { 390.0 } else { 900.0 }, 560.0));
+    window.set_on(on_air(live));
+    window.set_compact(compact);
+    window.show().unwrap();
+    settle();
+    window
+}
+
+fn named(window: &Listening, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(window, label).next()
+}
+
+/// Every button of the bar reaches the app, from a screen reader as well, and a phone's bar
+/// has all of a desk's once it is opened.
+#[test]
+fn the_bar_has_the_same_buttons_on_a_phone() {
+    i_slint_backend_testing::init_no_event_loop();
+    for compact in [false, true] {
+        let window = listening(false, compact);
+        if compact {
+            assert!(named(&window, "Back 15 seconds").is_none(), "there is no room for it yet");
+            named(&window, "More buttons").unwrap().invoke_accessible_default_action();
+            settle();
+            assert!(window.get_open());
+        }
+        for (label, told) in [
+            ("Pause", "toggle"),
+            ("Back 15 seconds", "skip -15"),
+            ("Forward 30 seconds", "skip 30"),
+            ("Save it", "keep"),
+            ("Open in another player", "elsewhere"),
+            // On a wide bar its name leads there.
+            (if compact { "Every episode" } else { "What it is" }, "show"),
+            ("Stop", "stop"),
+        ] {
+            let label = if label == "What it is" { window.get_on().name.to_string() } else { label.to_string() };
+            let label = label.as_str();
+            named(&window, label).unwrap_or_else(|| panic!("no {label:?}")).invoke_accessible_default_action();
+            assert_eq!(window.get_told(), told);
+        }
+    }
+}
+
+/// Right on a remote comes to each button of the bar in turn, whether or not there is a field
+/// on the page to write in, and not to the line, which a remote could not leave sideways.
+#[test]
+fn a_remote_goes_along_the_bar() {
+    i_slint_backend_testing::init_no_event_loop();
+    for searches in [false, true] {
+        for live in [false, true] {
+            let window = listening(live, false);
+            window.set_searches(searches);
+            settle();
+            let (first, others): (_, &[&str]) = match live {
+                false => ("show", &["skip -15", "toggle", "skip 30", "keep", "elsewhere", "stop"]),
+                true => ("show", &["toggle", "keep", "elsewhere", "stop"]),
+            };
+            let arrow = |way: Way| {
+                window.global::<Reach>().set_going_round(true);
+                i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+                step(
+                    &window,
+                    way,
+                    false,
+                    true,
+                    |window| said(window.global::<Reach>()),
+                    |window| window.global::<Reach>().set_going_round(false),
+                );
+                settle();
+                window.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Return.into() });
+                window.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Return.into() });
+                settle();
+                window.get_told().to_string()
+            };
+            let what = format!("a field: {searches}, live: {live}");
+            // (Down to the bar, which it comes to somewhere, and to the beginning of it.)
+            for _ in 0..8 {
+                arrow(Way::Down);
+            }
+            let back: Vec<String> = (0..8).map(|_| arrow(Way::Left)).collect();
+            assert_eq!(back.last().map(String::as_str), Some(first), "{what}: {back:?}");
+            let along: Vec<String> = others.iter().map(|_| arrow(Way::Right)).collect();
+            assert_eq!(along, others, "{what}");
+        }
+    }
+}
+
+/// A station has no beginning to go back to: neither the line nor the buttons that skip.
+#[test]
+fn a_station_cannot_be_wound() {
+    i_slint_backend_testing::init_no_event_loop();
+    for compact in [false, true] {
+        let window = listening(true, compact);
+        window.set_open(true);
+        settle();
+        assert!(named(&window, "Saved: press to let go of it").is_some());
+        for label in ["Back 15 seconds", "Forward 30 seconds", "How far along it is", "Every episode"] {
+            assert!(named(&window, label).is_none(), "{label:?} is there");
+        }
+    }
+}
+
+/// Dragging along the line asks for a place once, where it is let go of: each place asked
+/// for is a new download. The arrow keys go a little way.
+#[test]
+fn the_line_asks_for_the_place_it_is_let_go_at() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = listening(false, false);
+    let line = named(&window, "How far along it is").unwrap();
+    let (at, size) = (line.absolute_position(), line.size());
+    let place = |part: f32| slint::LogicalPosition::new(at.x + size.width * part, at.y + size.height / 2.0);
+    let button = slint::platform::PointerEventButton::Left;
+    window.window().dispatch_event(WindowEvent::PointerPressed { position: place(0.2), button });
+    window.window().dispatch_event(WindowEvent::PointerMoved { position: place(0.6) });
+    assert_eq!(window.get_told(), "", "it has not been let go of");
+    window.window().dispatch_event(WindowEvent::PointerMoved { position: place(0.75) });
+    window.window().dispatch_event(WindowEvent::PointerReleased { position: place(0.75), button });
+    assert_eq!(window.get_told(), "to 75");
+    window.window().dispatch_event(WindowEvent::PointerPressed { position: place(0.9), button });
+    window.window().dispatch_event(WindowEvent::PointerMoved { position: place(1.4) });
+    window.window().dispatch_event(WindowEvent::PointerReleased { position: place(1.4), button });
+    assert_eq!(window.get_told(), "to 100", "past the end is the end");
+    line.invoke_accessible_increment_action();
+    assert_eq!(window.get_told(), "to 42");
+}
+
+/// What cannot be played says why, where the line about it was.
+#[test]
+fn the_bar_says_why_it_cannot_play() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = listening(true, false);
+    let says = |text: &str| ElementHandle::find_by_accessible_label(&window, text).next().is_some();
+    assert!(!says("The station did not answer."));
+    window.set_on(crumpet_kit::ui::SoundOn { state: 4, trouble: "The station did not answer.".into(), ..on_air(true) });
+    settle();
+    assert!(says("The station did not answer."));
+    assert!(named(&window, "Play").is_some(), "it can be tried again");
+}
+
+/// The bar has room for two lines: a long name is not shown whole there where nothing may
+/// move, and where it moves, it comes to rest.
+#[test]
+fn a_long_name_stays_within_the_bar() {
+    i_slint_backend_testing::init_no_event_loop();
+    for (compact, still) in [(false, true), (true, true), (true, false)] {
+        let window = listening(true, compact);
+        window.global::<Theme>().set_reduce_motion(still);
+        let long = "The programme with by far the longest name of all there are on the air tonight".to_string();
+        window.set_on(crumpet_kit::ui::SoundOn { name: long.clone().into(), line: long.into(), ..on_air(true) });
+        settle();
+        let lines = || ElementHandle::find_by_element_type_name(&window, "Marquee").collect::<Vec<_>>();
+        let bar = ElementHandle::find_by_element_type_name(&window, "PlayerBar").next().unwrap();
+        let bar = (bar.absolute_position().y, bar.absolute_position().y + bar.size().height);
+        let inside: Vec<_> = lines().into_iter().filter(|line| line.absolute_position().y >= bar.0 - 30.0).collect();
+        assert_eq!(inside.len(), 2, "{compact} {still}");
+        for line in inside {
+            let (top, high) = (line.absolute_position().y, line.size().height);
+            assert!(top >= bar.0 && top + high <= bar.1 && high < 26.0, "{compact} {still}: {top} {high} in {bar:?}");
+        }
+        // How far to the left its words are: looked at for three seconds.
+        let gone = || {
+            let labels = || ElementHandle::find_by_element_id(&window, "Marquee::label");
+            let words = || labels().map(|at| at.absolute_position()).filter(|at| at.y >= bar.0).map(|at| at.x);
+            let first: Vec<f32> = words().collect();
+            (0..30).any(|_| {
+                i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+                words().zip(&first).any(|(now, first)| (now - first).abs() > 1.0)
+            })
+        };
+        assert_eq!(gone(), !still, "{compact} {still}");
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(120));
+        assert!(!gone(), "it goes on and on");
+    }
+}
+
+/// An episode is played and marked by two buttons of its own, and a tile by a press.
+#[test]
+fn tiles_and_episodes_are_pressed() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = listening(false, false);
+    named(&window, "Radio of the North").unwrap().invoke_accessible_default_action();
+    assert_eq!(window.get_told(), "tile");
+    named(&window, "The first episode").unwrap().invoke_accessible_default_action();
+    assert_eq!(window.get_told(), "play");
+    named(&window, "Mark as heard").unwrap().invoke_accessible_default_action();
+    assert_eq!(window.get_told(), "heard");
+    named(&window, "Heard: press if it was not").unwrap().invoke_accessible_default_action();
+    assert_eq!(window.get_told(), "not heard");
+    // What is seen of them is told as well, and of what is alike, which one it is.
+    let of = |label: &str| named(&window, label).unwrap().accessible_description().unwrap_or_default();
+    assert_eq!(of("Radio of the North"), "Norway · 128 kbps · Playing");
+    assert_eq!(of("A show with quite a long name"), "Somebody · Saved");
+    assert_eq!(of("One that was heard"), "5 December · 40 min · Heard");
+    assert_eq!((of("Mark as heard"), of("Play")), ("The first episode".into(), "The first episode".into()));
+}
+
+/// What makers write about an episode is often long: two lines of it are shown.
+#[test]
+fn an_episodes_words_take_two_lines() {
+    i_slint_backend_testing::init_no_event_loop();
+    let window = listening(false, true);
+    let row = |label: &str| named(&window, label).unwrap().size().height;
+    let (words, none) = (row("The first episode"), row("One that was heard"));
+    assert!(words > none + 30.0 && words < none + 55.0, "{words} beside {none}");
+}
+
+/// A remote's buttons tell which one was pressed, say in words what the one it is on does,
+/// and leave out what a station cannot do.
+#[test]
+fn a_remote_has_the_bars_buttons() {
+    i_slint_backend_testing::init_no_event_loop();
+    let has = |window: &FromTheSofa, label: &str| ElementHandle::find_by_accessible_label(window, label).next();
+    let buttons = [
+        "Back 15 seconds",
+        "Pause",
+        "Forward 30 seconds",
+        "Save it",
+        "Open in another player",
+        "Stop",
+        "Every episode",
+    ];
+    let window = FromTheSofa::new().unwrap();
+    window.set_on(on_air(false));
+    window.show().unwrap();
+    settle();
+    for (key, label) in buttons.iter().enumerate() {
+        has(&window, label).unwrap_or_else(|| panic!("no {label:?}")).invoke_accessible_default_action();
+        assert_eq!(window.get_pressed(), key as i32, "{label:?}");
+    }
+    window.set_on(on_air(true));
+    settle();
+    assert!(has(&window, "Back 15 seconds").is_none() && has(&window, "Forward 30 seconds").is_none());
+    assert!(has(&window, "Stop").is_some() && has(&window, "Every episode").is_none());
 }

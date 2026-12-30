@@ -1,0 +1,583 @@
+// What plays sound, drawn: the bar that says what is on and holds its buttons, a tile for a
+// station or a show, and an episode in a list. For radio, podcasts, music and audiobooks
+// alike: each part is given words, a picture and a number, and knows of none of them.
+import { Theme } from "theme.slint";
+import { AppIcon, Busy, Marquee, Press, Reach, SecondRing, Sounds } from "widgets.slint";
+
+// What is on, as the bar shows it.
+export struct SoundOn {
+    name: string,
+    // Whose it is, or what a station says it plays just now.
+    line: string,
+    picture: image,
+    initials: string,
+    tint: color,
+    // 0 nothing, 1 it is on its way, 2 playing, 3 paused, 4 it cannot be played
+    state: int,
+    // Said in place of the line: why it cannot be played.
+    trouble: string,
+    // It has no beginning and no end: a station.
+    live: bool,
+    // How far, from 0 to 1, and in words: "12:40" and "-31:05".
+    at: float,
+    time: string,
+    left: string,
+    // It is among what the person keeps, where it can be.
+    can-keep: bool,
+    kept: bool,
+    // The words of the button that leads to what it is from, a show or an album. Without
+    // any there is no such button.
+    from: string,
+}
+
+// A round button with a mark on it, and a small number inside where there is one.
+export component SoundButton inherits Rectangle {
+    // One unit of its sizes: a pixel, or a TV's unit.
+    in property <length> u: 1px;
+    in property <image> icon;
+    in property <string> label;
+    // What it is for, where there are many alike: told to a screen reader after the label.
+    in property <string> of;
+    in property <string> number;
+    in property <float> size: 36;
+    // The one that matters most.
+    in property <bool> primary;
+    // Switched on, as a star is; and quieter for as long as it is not.
+    in property <bool> on;
+    in property <bool> quiet;
+    in property <bool> enabled: true;
+    // For a remote: the app says which one it is on, and the button takes no keys.
+    in property <bool> remote;
+    in property <bool> focused;
+    callback clicked;
+    property <bool> near-hover;
+    property <bool> hover: root.remote ? far.has-hover : root.near-hover;
+    width: root.size * root.u;
+    height: root.size * root.u;
+    border-radius: self.width / 2;
+    background: root.primary ? (root.hover ? Theme.accent.brighter(8%) : Theme.accent) : root.focused ? Theme.surface-2 : root.hover ? Theme.surface-2 : transparent;
+    border-width: root.focused ? 3 * root.u : 0px;
+    border-color: Theme.focus;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.of;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.on;
+    accessible-checked: root.on;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    if root.focused && root.primary : SecondRing { corner: root.width / 2; ring: 3 * root.u; }
+    Image {
+        width: root.width * (root.number == "" ? 0.56 : 0.72);
+        height: self.width;
+        source: root.icon;
+        colorize: root.primary ? Theme.on-accent : root.on ? Theme.accent : root.quiet ? Theme.text-dim : Theme.text;
+        accessible-role: none;
+    }
+    if root.number != "" : Text {
+        y: (parent.height - self.height) / 2 + 1 * root.u;
+        text: root.number;
+        color: root.primary ? Theme.on-accent : Theme.text;
+        font-size: root.width * 0.24;
+        font-weight: 700;
+        accessible-role: none;
+    }
+    far := TouchArea {
+        enabled: root.remote && root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if !root.remote : press := Press {
+        enabled: root.enabled;
+        ring-radius: root.width / 2;
+        changed has-hover => { root.near-hover = self.has-hover; }
+        clicked => { Sounds.play(1); root.clicked(); }
+    }
+}
+
+// The button that plays, waits and pauses.
+export component PlayButton inherits SoundButton {
+    in property <int> state;
+    primary: true;
+    icon: root.state == 1 || root.state == 2 ? @image-url("icons/pause.svg") : @image-url("icons/play.svg");
+    label: root.state == 1 || root.state == 2 ? @tr("Pause") : @tr("Play");
+    // On its way: a ring going round, so that the wait is seen and can still be ended.
+    if root.state == 1 && !Theme.reduce-motion : Rectangle {
+        property <angle> turn: mod(animation-tick() / 900ms, 1.0) * 360deg;
+        width: root.width + 6 * root.u;
+        height: self.width;
+        x: -3 * root.u;
+        y: -3 * root.u;
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 100;
+            viewbox-height: 100;
+            stroke: Theme.accent;
+            stroke-width: 2.5 * root.u;
+            fill: transparent;
+            transform-rotation: parent.turn;
+            commands: "M 50 3 A 47 47 0 0 1 97 50";
+        }
+    }
+}
+
+// The star of what the person keeps.
+export component KeepButton inherits SoundButton {
+    icon: root.on ? @image-url("icons/star-filled.svg") : @image-url("icons/star.svg");
+    label: root.on ? @tr("Saved: press to let go of it") : @tr("Save it");
+}
+
+// How far along it is, and where to press or drag to go elsewhere in it.
+export component SoundLine inherits Rectangle {
+    in property <length> u: 1px;
+    in property <float> value;
+    in property <string> time;
+    in property <bool> enabled: true;
+    callback sought(float);
+    property <bool> held: ta.pressed;
+    property <float> shown: root.held ? clamp(ta.mouse-x / max(1px, root.width), 0, 1) : clamp(root.value, 0, 1);
+    // (Under a finger as high as everything else that is pressed.)
+    height: max(20 * root.u, Theme.hit);
+    accessible-role: slider;
+    accessible-label: @tr("How far along it is");
+    accessible-value: root.time;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 2;
+    accessible-action-increment => { root.sought(min(1, root.value + 0.02)); }
+    accessible-action-decrement => { root.sought(max(0, root.value - 0.02)); }
+    ground := Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: ((ta.has-hover && root.enabled) || root.held || fs.has-focus ? 6 : 4) * root.u;
+        border-radius: self.height / 2;
+        background: Theme.high-contrast ? Theme.edge : Theme.surface-2;
+        animate height { duration: Theme.quick; }
+        Rectangle {
+            x: 0;
+            width: parent.width * root.shown;
+            border-radius: parent.border-radius;
+            background: Theme.accent;
+        }
+    }
+    if root.enabled : Rectangle {
+        x: clamp(root.width * root.shown - self.width / 2, 0px, root.width - self.width);
+        width: (ta.has-hover || root.held || fs.has-focus ? 14 : 10) * root.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.accent;
+        border-width: fs.has-focus ? 2px : 0px;
+        border-color: Theme.focus;
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        // (A remote going round passes over it, as its Left and Right are the line's own and
+        // the buttons beside it go back and on. It says where it is to nobody, and would be
+        // taken for the page's text field.)
+        focus-on-tab-navigation: !Reach.going-round;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                root.sought(clamp(root.value + (event.text == Key.RightArrow ? 0.02 : -0.02), 0, 1));
+                return accept;
+            }
+            reject
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            // (Let go of, not on the way: each place gone to is asked for anew.)
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                    root.sought(clamp(self.mouse-x / max(1px, root.width), 0, 1));
+                }
+            }
+        }
+    }
+}
+
+component BarWords inherits VerticalLayout {
+    in property <SoundOn> on;
+    // One line each, always: the bar is no higher than two. Where nothing may move, a long
+    // one ends in "…".
+    property <bool> goes: on.state == 2 && !Theme.reduce-motion;
+    alignment: center;
+    spacing: 2px;
+    Marquee { text: on.name; font-size: Theme.text-label; font-weight: 600; active: root.goes; passes: 2; ground: Theme.surface; }
+    if on.state == 4 : Text { text: on.trouble; color: Theme.bad; font-size: Theme.text-small; overflow: elide; accessible-live-region: AccessibleLiveness.polite; }
+    if on.state != 4 : Marquee {
+        text: on.state == 1 ? @tr("Connecting…") : on.line != "" ? on.line : on.live ? @tr("On the air") : "";
+        color: Theme.text-dim;
+        font-size: Theme.text-small;
+        active: root.goes;
+        passes: 2;
+        ground: Theme.surface;
+    }
+}
+
+// What is on, along the bottom of every page for as long as there is something. A TV has a
+// page for it instead, made of the same buttons.
+export component PlayerBar inherits Rectangle {
+    in property <SoundOn> on;
+    // The phone's: what does not fit beside the name is under it, once it is opened.
+    in property <bool> compact;
+    in-out property <bool> open;
+    // How far one press goes, in seconds, both ways.
+    in property <int> back: 15;
+    in property <int> ahead: 30;
+    callback toggle;
+    callback skip(int);
+    callback sought(float);
+    callback keep;
+    // To the page of what is on.
+    callback show;
+    callback elsewhere;
+    callback stop;
+    property <bool> under: root.compact && root.open;
+    height: root.compact ? (root.under ? 128px : 64px) : 72px;
+    animate height { duration: Theme.smooth; easing: ease-out; }
+    background: Theme.surface;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: @tr("Now playing: {}", on.name);
+    Rectangle { y: 0; height: 1px; background: Theme.stroke; }
+    if root.compact && !on.live : Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width * clamp(on.at, 0, 1);
+        height: 2px;
+        background: Theme.accent;
+    }
+    HorizontalLayout {
+        y: 0;
+        height: root.compact ? 64px : 72px;
+        padding-left: root.compact ? 12px : 20px;
+        padding-right: root.compact ? 8px : 20px;
+        spacing: root.compact ? 10px : 16px;
+        // What it is: a press goes to its page, or opens the phone's bar.
+        what := Rectangle {
+            horizontal-stretch: root.compact ? 1 : 0;
+            min-width: root.compact ? 60px : self.max-width;
+            max-width: root.compact ? 10000px : clamp(root.width * 0.28, 180px, 340px);
+            accessible-role: button;
+            accessible-label: root.compact ? (root.open ? @tr("Fewer buttons") : @tr("More buttons")) : on.name;
+            accessible-action-default => { root.pressed-what(); }
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    AppIcon { size: root.compact ? 44px : 48px; icon: on.picture; initials: on.initials; tint: on.tint; }
+                }
+                BarWords { horizontal-stretch: 1; on: on; }
+            }
+            // (Inside: the bar cuts off what is drawn past its edges.)
+            Press { ring-inside: true; clicked => { root.pressed-what(); } }
+        }
+        if !root.compact : HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+            if !on.live : VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/again.svg"); number: root.back; label: @tr("Back {} seconds", root.back); clicked => { root.skip(-root.back); } } }
+            VerticalLayout { alignment: center; PlayButton { size: 42; state: on.state; clicked => { root.toggle(); } } }
+            if !on.live : VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/ahead.svg"); number: root.ahead; label: @tr("Forward {} seconds", root.ahead); clicked => { root.skip(root.ahead); } } }
+        }
+        if !root.compact : HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 10px;
+            if !on.live : Text { text: on.time; color: Theme.text-dim; font-size: Theme.text-small; vertical-alignment: center; min-width: 44px; horizontal-alignment: right; }
+            if !on.live : VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                SoundLine { value: on.at; time: on.time; sought(to) => { root.sought(to); } }
+            }
+            if !on.live : Text { text: on.left; color: Theme.text-dim; font-size: Theme.text-small; vertical-alignment: center; min-width: 44px; }
+            if on.live : Rectangle { horizontal-stretch: 1; }
+        }
+        if root.compact : VerticalLayout { alignment: center; PlayButton { size: 40; state: on.state; clicked => { root.toggle(); } } }
+        if !root.compact && on.can-keep : VerticalLayout { alignment: center; KeepButton { on: on.kept; clicked => { root.keep(); } } }
+        if !root.compact : VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/link.svg"); label: @tr("Open in another player"); clicked => { root.elsewhere(); } } }
+        VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/close.svg"); label: @tr("Stop"); clicked => { root.stop(); } } }
+    }
+    if root.under : HorizontalLayout {
+        y: 64px;
+        height: 60px;
+        padding-left: 12px;
+        padding-right: 8px;
+        spacing: 6px;
+        if !on.live : VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/again.svg"); number: root.back; size: 40; label: @tr("Back {} seconds", root.back); clicked => { root.skip(-root.back); } } }
+        if !on.live : VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Rectangle {
+                height: 44px;
+                SoundLine { height: 44px; value: on.at; time: on.time; sought(to) => { root.sought(to); } }
+                HorizontalLayout {
+                    y: 29px;
+                    height: self.preferred-height;
+                    Text { text: on.time; color: Theme.text-dim; font-size: Theme.text-tiny; }
+                    Text { text: on.left; color: Theme.text-dim; font-size: Theme.text-tiny; horizontal-alignment: right; }
+                }
+            }
+        }
+        if !on.live : VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/ahead.svg"); number: root.ahead; size: 40; label: @tr("Forward {} seconds", root.ahead); clicked => { root.skip(root.ahead); } } }
+        if on.live : Rectangle { horizontal-stretch: 1; }
+        // (On a wide bar the name leads there.)
+        if on.from != "" : VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/list.svg"); size: 40; label: on.from; clicked => { root.show(); } } }
+        VerticalLayout { alignment: center; SoundButton { icon: @image-url("icons/link.svg"); size: 40; label: @tr("Open in another player"); clicked => { root.elsewhere(); } } }
+        if on.can-keep : VerticalLayout { alignment: center; KeepButton { size: 40; on: on.kept; clicked => { root.keep(); } } }
+    }
+    function pressed-what() {
+        if (root.compact) {
+            root.open = !root.open;
+        } else {
+            root.show();
+        }
+    }
+}
+
+// The bar's buttons in a row, for a remote: the app says which one it is on, by the
+// button's number here, and is told which one was pressed. A station has no 0 and no 2, and
+// 3 and 6 are there where `SoundOn` says so.
+//
+// In a row: 0 back, 1 play or pause, 2 ahead, 3 keep it, 6 what it is from,
+// 4 another player, 5 stop
+export component PlayerKeys inherits HorizontalLayout {
+    in property <length> u: 1px;
+    in property <SoundOn> on;
+    in property <int> focused: -1;
+    // The number a screen reader is told of for that one (`accessible-item-index`).
+    in property <int> told: -1;
+    in property <int> back: 15;
+    in property <int> ahead: 30;
+    callback pressed(int);
+    spacing: 8 * root.u;
+    alignment: start;
+    if !on.live : VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 0; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/again.svg"); number: root.back; label: @tr("Back {} seconds", root.back); clicked => { root.pressed(0); } } }
+    VerticalLayout { alignment: center; PlayButton { u: root.u; size: 48; remote: true; focused: root.focused == 1; accessible-item-index: self.focused ? root.told : -1; state: on.state; clicked => { root.pressed(1); } } }
+    if !on.live : VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 2; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/ahead.svg"); number: root.ahead; label: @tr("Forward {} seconds", root.ahead); clicked => { root.pressed(2); } } }
+    if on.can-keep : VerticalLayout { alignment: center; KeepButton { u: root.u; size: 40; remote: true; focused: root.focused == 3; accessible-item-index: self.focused ? root.told : -1; on: on.kept; clicked => { root.pressed(3); } } }
+    if on.from != "" : VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 6; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/list.svg"); label: on.from; clicked => { root.pressed(6); } } }
+    VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 4; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/link.svg"); label: @tr("Open in another player"); clicked => { root.pressed(4); } } }
+    VerticalLayout { alignment: center; SoundButton { u: root.u; size: 40; remote: true; focused: root.focused == 5; accessible-item-index: self.focused ? root.told : -1; icon: @image-url("icons/close.svg"); label: @tr("Stop"); clicked => { root.pressed(5); } } }
+    // What the one it is on does: from a sofa a mark alone is a guess.
+    Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        text: root.focused == 0 ? @tr("Back {} seconds", root.back) : root.focused == 1 ? (on.state == 1 || on.state == 2 ? @tr("Pause") : @tr("Play")) : root.focused == 2 ? @tr("Forward {} seconds", root.ahead) : root.focused == 3 ? (on.kept ? @tr("Saved: press to let go of it") : @tr("Save it")) : root.focused == 4 ? @tr("Open in another player") : root.focused == 5 ? @tr("Stop") : root.focused == 6 ? on.from : "";
+        color: Theme.text-dim;
+        font-size: 13 * root.u;
+        overflow: elide;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// What is on, to look at: for the side of a TV's page. Nothing in it is pressed.
+export component SoundNow inherits HorizontalLayout {
+    in property <length> u: 1px;
+    in property <SoundOn> on;
+    spacing: 12 * root.u;
+    accessible-role: groupbox;
+    accessible-label: @tr("Now playing: {}", on.name);
+    VerticalLayout {
+        alignment: center;
+        AppIcon { size: 56 * root.u; border-radius: 8 * root.u; icon: on.picture; initials: on.initials; tint: on.tint; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        alignment: center;
+        spacing: 3 * root.u;
+        Marquee { text: on.name; font-size: 14 * root.u; font-weight: 700; active: on.state == 2; passes: 2; ground: Theme.surface; }
+        Text {
+            text: on.state == 4 ? on.trouble : on.state == 1 ? @tr("Connecting…") : on.line != "" ? on.line : on.live ? @tr("On the air") : "";
+            color: on.state == 4 ? Theme.bad : Theme.text-dim;
+            font-size: 12 * root.u;
+            wrap: word-wrap;
+            max-lines: 2;
+            overflow: elide;
+            accessible-live-region: on.state == 4 ? AccessibleLiveness.polite : AccessibleLiveness.off;
+        }
+        if !on.live && on.state != 4 : VerticalLayout {
+            padding-top: 4 * root.u;
+            spacing: 3 * root.u;
+            Rectangle {
+                height: 4 * root.u;
+                border-radius: self.height / 2;
+                background: Theme.high-contrast ? Theme.edge : Theme.surface-2;
+                Rectangle { x: 0; width: parent.width * clamp(on.at, 0, 1); border-radius: parent.border-radius; background: Theme.accent; }
+            }
+            HorizontalLayout {
+                Text { text: on.time; color: Theme.text-dim; font-size: 11 * root.u; }
+                Text { text: on.left; color: Theme.text-dim; font-size: 11 * root.u; horizontal-alignment: right; }
+            }
+        }
+    }
+}
+
+// Three small bars that go up and down while something plays.
+export component Sounding inherits Rectangle {
+    in property <length> size: 14px;
+    in property <color> tone: Theme.accent;
+    in property <bool> going: true;
+    property <float> t: root.going && !Theme.reduce-motion ? animation-tick() / 1ms : 0;
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    for n in 3 : Rectangle {
+        x: n * root.size * 0.38;
+        y: root.size - self.height;
+        width: root.size * 0.24;
+        height: root.size * (0.35 + 0.6 * abs(sin((root.t / (3.1 + n * 0.7) + n * 70) * 1deg)));
+        border-radius: self.width / 2;
+        background: root.tone;
+    }
+}
+
+// A station, a show or an album as a tile: its picture, its name and one more line.
+export component SoundTile inherits Rectangle {
+    in property <length> u: 1px;
+    in property <string> name;
+    in property <string> line;
+    in property <image> picture;
+    in property <string> initials;
+    in property <color> tint;
+    // It is what plays now.
+    in property <bool> playing;
+    in property <bool> kept;
+    // For a remote: the app says where it is, and the tile takes no keys.
+    in property <bool> remote;
+    in property <bool> focused;
+    callback clicked;
+    property <bool> press-hover;
+    property <length> pad: 10 * root.u;
+    height: root.width + words.preferred-height + root.pad * 0.8;
+    border-radius: 12 * root.u;
+    background: root.focused || root.press-hover ? Theme.surface-2 : transparent;
+    border-width: root.focused ? 3 * root.u : 0px;
+    border-color: Theme.focus;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-description: root.line + (root.playing ? " · " + @tr("Playing") : "") + (root.kept ? " · " + @tr("Saved") : "");
+    accessible-action-default => { root.clicked(); }
+    AppIcon {
+        x: root.pad;
+        y: root.pad;
+        size: root.width - 2 * root.pad;
+        border-radius: 10 * root.u;
+        icon: root.picture;
+        initials: root.initials;
+        tint: root.tint;
+    }
+    if root.playing : Rectangle {
+        x: root.width - root.pad - self.width - 6 * root.u;
+        y: root.width - root.pad - self.height - 6 * root.u;
+        width: 28 * root.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.surface;
+        Sounding { size: 13 * root.u; }
+    }
+    if root.kept : Rectangle {
+        x: root.width - root.pad - self.width - 6 * root.u;
+        y: root.pad + 6 * root.u;
+        width: 24 * root.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.surface;
+        Image { width: 14 * root.u; height: self.width; source: @image-url("icons/star-filled.svg"); colorize: Theme.accent; accessible-role: none; }
+    }
+    words := VerticalLayout {
+        x: root.pad;
+        y: root.width - root.pad * 0.2;
+        width: root.width - 2 * root.pad;
+        height: self.preferred-height;
+        spacing: 1 * root.u;
+        Marquee { text: root.name; font-size: 14 * root.u; font-weight: 600; active: root.focused || root.press-hover; ground: root.focused || root.press-hover ? Theme.surface-2 : Theme.bg; }
+        Text { text: root.line; color: Theme.text-dim; font-size: 12 * root.u; overflow: elide; }
+    }
+    if root.remote : TouchArea { clicked => { root.clicked(); } }
+    if !root.remote : Press {
+        ring-radius: 12 * root.u;
+        changed has-hover => { root.press-hover = self.has-hover; }
+        clicked => { Sounds.play(1); root.clicked(); }
+    }
+}
+
+// An episode, a chapter or a track in a list.
+export component SoundRow inherits Rectangle {
+    in property <length> u: 1px;
+    in property <string> name;
+    // When it came out and how long it is, or how much is left.
+    in property <string> line;
+    // Two lines of it are shown. (`crumpet_fetch::listen::line` makes one paragraph of many.)
+    in property <string> about;
+    // How far it was heard, from 0 to 1. Heard to its end, it is told by a tick.
+    in property <float> at;
+    in property <bool> heard;
+    // 0 not this one, else as the bar's state
+    in property <int> state;
+    in property <bool> remote;
+    in property <bool> focused;
+    callback play;
+    callback mark(bool);
+    property <bool> wide: root.width > 520 * root.u;
+    height: max(play-side.preferred-height, words.preferred-height);
+    border-radius: 10 * root.u;
+    background: root.focused ? Theme.surface-2 : transparent;
+    border-width: root.focused ? 3 * root.u : 0px;
+    border-color: Theme.focus;
+    accessible-role: list-item;
+    accessible-label: root.name;
+    accessible-description: root.line + (root.state == 2 ? " · " + @tr("Playing") : "") + (root.heard ? " · " + @tr("Heard") : "");
+    accessible-action-default => { root.play(); }
+    if root.remote : TouchArea { clicked => { root.play(); } }
+    HorizontalLayout {
+        padding-left: root.remote ? 14 * root.u : 0px;
+        padding-right: root.remote ? 14 * root.u : 0px;
+        spacing: 14 * root.u;
+        play-side := VerticalLayout {
+            padding-top: 12 * root.u;
+            padding-bottom: 12 * root.u;
+            alignment: start;
+            PlayButton { u: root.u; size: 38; state: root.state; of: root.name; remote: root.remote; clicked => { root.play(); } }
+        }
+        words := VerticalLayout {
+            horizontal-stretch: 1;
+            padding-top: 10 * root.u;
+            padding-bottom: 12 * root.u;
+            spacing: 3 * root.u;
+            Text { text: root.name; color: root.heard && root.state == 0 ? Theme.text-dim : Theme.text; font-size: 14 * root.u; font-weight: 600; wrap: word-wrap; max-lines: 2; overflow: elide; }
+            HorizontalLayout {
+                spacing: 6 * root.u;
+                alignment: start;
+                if root.heard : VerticalLayout { alignment: center; Image { width: 13 * root.u; height: self.width; source: @image-url("icons/check.svg"); colorize: Theme.ok; accessible-role: none; } }
+                Text { text: root.line; color: Theme.text-dim; font-size: 12 * root.u; }
+            }
+            if root.about != "" : Text { text: root.about; color: Theme.text-dim; font-size: 13 * root.u; wrap: word-wrap; max-lines: 2; overflow: elide; }
+            if root.at > 0 && !root.heard : VerticalLayout {
+                padding-top: 4 * root.u;
+                Rectangle {
+                    height: 3 * root.u;
+                    border-radius: self.height / 2;
+                    background: Theme.surface-2.mix(Theme.edge, 0.6);
+                    Rectangle { x: 0; width: parent.width * clamp(root.at, 0, 1); border-radius: parent.border-radius; background: Theme.accent; }
+                }
+            }
+        }
+        if !root.remote : VerticalLayout {
+            padding-top: 12 * root.u;
+            alignment: start;
+            SoundButton {
+                size: 32;
+                on: root.heard;
+                quiet: true;
+                icon: @image-url("icons/check.svg");
+                label: root.heard ? @tr("Heard: press if it was not") : @tr("Mark as heard");
+                of: root.name;
+                clicked => { root.mark(!root.heard); }
+            }
+        }
+    }
+}

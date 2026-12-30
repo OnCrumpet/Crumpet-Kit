@@ -1,6 +1,6 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner, StreamLook, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk, SoundOn, PlayerBar, PlayerKeys, SoundNow, SoundTile, SoundRow } from "@CrumpetKit";
 
-export { Theme, Sounds, SystemKeyboard, Reach }
+export { Gifts, Theme, Sounds, SystemKeyboard, Reach }
 
 // One of each shared part, in a window of an app that knows nothing else of them.
 export component Trial inherits Window {
@@ -54,6 +54,49 @@ export component Trial inherits Window {
             by-keys: root.by-keys;
             acted => { root.found += 1; }
         }
+    }
+}
+
+// Who streams a game, as a desk or a phone and as a TV show it.
+export component Streams inherits Window {
+    preferred-width: 760px;
+    preferred-height: 720px;
+    background: Theme.bg;
+    in property <[StreamLook]> streams;
+    in property <int> focused: -1;
+    out property <int> pressed: -1;
+    out property <length> cards-tall: cards.height;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        StreamsHead { on: "Twitch"; and-on: "Kick"; }
+        cards := StreamCards { streams: root.streams; clicked(i) => { root.pressed = i; } }
+        TvStreamsHead { u: 1.2px; }
+        TvStreamCards { u: 1.2px; streams: root.streams; focused: root.focused; told: 7; clicked(i) => { root.pressed = 100 + i; } }
+    }
+}
+
+// The newest videos of a game, and what is asked before the first.
+export component Videos inherits Window {
+    preferred-width: 760px;
+    preferred-height: 860px;
+    background: Theme.bg;
+    in property <[StreamLook]> videos;
+    in property <[ToRead]> to-read;
+    out property <int> pressed: -1;
+    out property <string> opened;
+    out property <bool> agreed;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        alignment: start;
+        VideosAsk { to-read: root.to-read; open(link) => { root.opened = link; } agreed => { root.agreed = true; } }
+        VideosHead { channel: "Example Games"; }
+        StreamCards { streams: root.videos; clicked(i) => { root.pressed = i; } }
+        TvVideosAsk { u: 1.2px; }
+        TvVideosHead { u: 1.2px; }
+        TvStreamCards { u: 1.2px; streams: root.videos; }
     }
 }
 
@@ -130,6 +173,116 @@ export component Cards inherits Window {
                 }
             }
             HorizontalLayout { alignment: start; Button { text: "Below"; clicked => { root.pressed += 1; } } }
+        }
+    }
+}
+
+// What is given away, on a page of a desktop or a phone.
+export component Given inherits Window {
+    preferred-width: 1000px;
+    preferred-height: 600px;
+    background: Theme.bg;
+    in property <[Giveaway]> games;
+    in property <bool> compact;
+    out property <string> chosen;
+    out property <int> all-asked;
+    out property <length> needs: banner.height;
+    banner := GiveawayBanner {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        games: root.games;
+        compact: root.compact;
+        chosen(id) => { root.chosen = id; }
+        all => { root.all-asked += 1; }
+    }
+}
+
+// And on a TV, as high as a row of tiles there.
+export component GivenTv inherits Window {
+    preferred-width: 1920px;
+    preferred-height: 1080px;
+    background: Theme.tv-sky-bottom;
+    in property <[Giveaway]> games;
+    in property <int> at;
+    in property <bool> focused: true;
+    in property <float> text-size: 1;
+    out property <int> chosen: -1;
+    property <length> u: root.height / 540 * root.text-size;
+    TvGiveawayBanner {
+        x: 48 * root.u;
+        y: 100 * root.u;
+        width: root.width - 96 * root.u;
+        height: 172 * root.u;
+        u: root.u;
+        games: root.games;
+        at: root.at;
+        focused: root.focused;
+        told: 90;
+        chosen(i) => { root.chosen = i; }
+    }
+}
+
+// The parts for sound, as an app has them: tiles, a list, and the bar at the bottom.
+export component Listening inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 900px;
+    preferred-height: 560px;
+    background: Theme.bg;
+    in property <SoundOn> on;
+    in property <bool> compact;
+    in property <image> picture;
+    out property <string> told;
+    in-out property <bool> open <=> bar.open;
+    // A page with something to search in, as an app's often is.
+    in property <bool> searches;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        alignment: start;
+        if root.searches : SearchField { }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            SoundTile { width: 150px; name: "Radio of the North"; line: "Norway · 128 kbps"; initials: "RN"; tint: #30539a; playing: true; clicked => { root.told = "tile"; } }
+            SoundTile { width: 150px; name: "A show with quite a long name"; line: "Somebody"; initials: "AS"; tint: #6a4d91; kept: true; picture: root.picture; }
+            SoundTile { width: 150px; remote: true; focused: true; name: "On a remote, a long name too"; line: "Jazz"; initials: "OR"; tint: #0d740a; }
+        }
+        SoundRow { name: "The first episode"; line: "12 December · 31 min left"; about: "What it is about, in as many words as somebody found right for it, which may be more than fit.\n\nWho made it.\n\nWho paid for it.\n\nWhere there is more of it."; at: 0.4; play => { root.told = "play"; } mark(is) => { root.told = is ? "heard" : "not heard"; } }
+        SoundRow { name: "One that was heard"; line: "5 December · 40 min"; heard: true; state: 0; mark(is) => { root.told = is ? "heard" : "not heard"; } }
+    }
+    bar := PlayerBar {
+        y: parent.height - self.height;
+        on: root.on;
+        compact: root.compact;
+        toggle => { root.told = "toggle"; }
+        skip(by) => { root.told = "skip " + by; }
+        sought(to) => { root.told = "to " + round(to * 100); }
+        keep => { root.told = "keep"; }
+        show => { root.told = "show"; }
+        elsewhere => { root.told = "elsewhere"; }
+        stop => { root.told = "stop"; }
+    }
+}
+
+// The same, as a TV's page has them: buttons for a remote, and what is on beside them.
+export component FromTheSofa inherits Window {
+    title: "Crumpet Kit";
+    preferred-width: 960px;
+    preferred-height: 300px;
+    background: Theme.bg;
+    in property <SoundOn> on;
+    in property <int> focused: 1;
+    out property <int> pressed: -1;
+    HorizontalLayout {
+        padding: 30px;
+        spacing: 30px;
+        PlayerKeys { u: 1.4px; on: root.on; focused: root.focused; pressed(key) => { root.pressed = key; } }
+        Rectangle {
+            width: 340px;
+            border-radius: 16px;
+            background: Theme.surface;
+            SoundNow { x: 14px; width: parent.width - 28px; u: 1.4px; on: root.on; }
         }
     }
 }

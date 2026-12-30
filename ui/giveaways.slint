@@ -1,0 +1,558 @@
+// What usually costs money and is given away for a while: a banner for a page of a desktop
+// or a phone (`GiveawayBanner`) and one for a TV, moved about in with a remote
+// (`TvGiveawayBanner`). Games first of all, but nothing here says so: an app of films or
+// books has giveaways too, and says of them what it likes in `note`.
+//
+// It looks like nothing else on a page: a colour and a mark of its own, and on everything
+// it holds the same four things: how much is off, the usual price struck through, that it
+// is free, and how long for.
+
+import { Theme } from "theme.slint";
+import { AppIcon, ChoiceChip, Marquee, Press, Whole } from "widgets.slint";
+
+export struct Giveaway {
+    // What the app knows it by: handed back when it is chosen.
+    id: string,
+    name: string,
+    // What it is, in a line or two.
+    line: string,
+    // The store that gives it away, and its place in `Theme.source-hues`.
+    store: string,
+    hue: int,
+    picture: image,
+    // Until there is a picture: these letters on this colour.
+    initials: string,
+    tint: color,
+    // The usual price, written as the store writes it.
+    was: string,
+    // How long it lasts: `left` days (1) or hours (2), or less than an hour (3).
+    // 0 where the store does not say.
+    left-in: int,
+    left: int,
+}
+
+export global Gifts {
+    // The banner's own colour. (Not the green of a lower price: that is the price's.)
+    out property <color> tone: Theme.high-contrast ? Theme.accent : Theme.dark ? #ff9fd8 : #98206f;
+    out property <color> ground: Theme.surface.mix(self.tone, Theme.high-contrast ? 1 : Theme.dark ? 0.9 : 0.93);
+    // Today, or nearly: said in the banner's colour.
+    public pure function soon(one: Giveaway) -> bool {
+        one.left-in == 2 || one.left-in == 3
+    }
+    // For a test: a longer language's words for how long is left, in their place.
+    in property <string> long-words;
+}
+
+// What is said of one, in words. (Not in `Gifts`: a global here is made once, for every app,
+// before there are translations, and an app has those of the components only.)
+component Said inherits Rectangle {
+    in property <Giveaway> one;
+    out property <string> lasts: Gifts.long-words != "" ? Gifts.long-words : root.one.left-in == 1 ? @tr("Ends in {n} day" | "Ends in {n} days" % root.one.left) : root.one.left-in == 2 ? @tr("Ends in {n} hour" | "Ends in {n} hours" % root.one.left) : root.one.left-in == 3 ? @tr("Ends within the hour") : "";
+    // For a screen reader, all that is drawn beside its name.
+    out property <string> all: @tr("Free") + ". " + (root.one.was == "" ? "" : @tr("Usually {}", root.one.was) + ". ") + (root.one.left-in == 0 ? "" : root.lasts + ". ") + root.one.store;
+    x: 0;
+    y: 0;
+    width: 0;
+    height: 0;
+}
+
+// How much is off: all of it.
+component AllOff inherits Rectangle {
+    in property <length> font-size;
+    // On a picture: a dark ground, or the picture's own lettering shows through.
+    in property <bool> on-picture;
+    width: words.preferred-width + root.font-size * 1.2;
+    height: root.font-size * 1.75;
+    border-radius: self.height / 2;
+    background: root.on-picture ? #0d3b26 : Theme.ok.with-alpha(0.14);
+    words := Text { text: "−100%"; color: root.on-picture ? Theme.art-sale : Theme.ok; font-size: root.font-size; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// The usual price, in grey and struck through. (Slint draws no struck-through text; a line
+// laid across it does the same.)
+component Usually inherits Rectangle {
+    in property <string> was;
+    in property <length> font-size;
+    width: words.preferred-width;
+    min-height: words.preferred-height;
+    words := Text { text: root.was; color: Theme.text-dim; font-size: root.font-size; vertical-alignment: center; }
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: max(1px, root.font-size * 0.08);
+        background: Theme.text-dim;
+    }
+}
+
+// What it costs now, in green, and what it usually does.
+component Cost inherits HorizontalLayout {
+    in property <Giveaway> one;
+    in property <length> font-size;
+    in property <bool> cut;
+    alignment: start;
+    spacing: root.font-size * 0.5;
+    if root.cut : VerticalLayout {
+        alignment: center;
+        AllOff { font-size: root.font-size * 0.85; }
+    }
+    Text { text: @tr("Free"); color: Theme.ok; font-size: root.font-size; font-weight: 800; vertical-alignment: center; }
+    if root.one.was != "" : Usually { was: root.one.was; font-size: root.font-size * 0.92; }
+}
+
+// The store's name, on a picture's corner.
+component FromStore inherits Rectangle {
+    in property <Giveaway> one;
+    in property <length> font-size;
+    in property <length> room: 1000px;
+    width: min(root.room, words.preferred-width + root.font-size * 2.4);
+    height: root.font-size * 1.75;
+    border-radius: self.height / 2;
+    background: #0b0d12e8;
+    Rectangle {
+        x: root.font-size * 0.7;
+        y: (parent.height - self.height) / 2;
+        width: root.font-size * 0.6;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.dark ? Theme.source-hues[root.one.hue] : Theme.source-hues[root.one.hue].brighter(0.7);
+    }
+    words := Text { x: root.font-size * 1.6; width: parent.width - root.font-size * 2.3; text: root.one.store; color: #ffffff; font-size: root.font-size; font-weight: 600; vertical-alignment: center; overflow: elide; }
+}
+
+// The same, as wide as it is given: a long price ("CDN$ 79.98") is drawn smaller to be
+// whole, and without how much is off where even that is not enough.
+component Price inherits Rectangle {
+    in property <Giveaway> one;
+    in property <length> font-size;
+    property <bool> cut: all.preferred-width * 0.72 <= root.width;
+    // (Letters are not exactly as much narrower as they are smaller, on a Mac least of all, and
+    // each of the three words is a whole number of pixels wide.)
+    property <float> fits: clamp((root.width * 0.985 - 3px) / max(1px, root.cut ? all.preferred-width : bare.preferred-width), 0.5, 1);
+    min-width: 0px;
+    min-height: all.preferred-height;
+    preferred-height: self.min-height;
+    max-height: self.min-height;
+    all := Cost { x: 0; visible: false; one: root.one; font-size: root.font-size; cut: true; }
+    bare := Cost { x: 0; visible: false; one: root.one; font-size: root.font-size; }
+    Cost { x: 0; width: parent.width; height: parent.height; one: root.one; font-size: root.font-size * root.fits; cut: root.cut; }
+}
+
+// How long is left, after a small clock.
+component Lasts inherits HorizontalLayout {
+    in property <Giveaway> one;
+    in property <string> words;
+    in property <length> font-size;
+    property <color> ink: Gifts.soon(root.one) ? Gifts.tone : Theme.text-dim;
+    spacing: root.font-size * 0.4;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Image { source: @image-url("icons/clock.svg"); colorize: root.ink; width: root.font-size; height: root.font-size; accessible-role: none; }
+    }
+    Text { text: root.words; color: root.ink; font-size: root.font-size; font-weight: Gifts.soon(root.one) ? 700 : 500; vertical-alignment: center; overflow: elide; min-width: 0px; }
+}
+
+// The same, as wide as it is given: long words are drawn smaller to be whole.
+component TimeLeft inherits Rectangle {
+    in property <Giveaway> one;
+    in property <length> font-size;
+    min-width: 0px;
+    preferred-width: natural.preferred-width;
+    max-width: natural.preferred-width;
+    min-height: natural.preferred-height;
+    preferred-height: self.min-height;
+    max-height: self.min-height;
+    said := Said { one: root.one; }
+    natural := Lasts { x: 0; visible: false; one: root.one; words: said.lasts; font-size: root.font-size; }
+    Lasts { x: 0; width: parent.width; height: parent.height; one: root.one; words: said.lasts; font-size: root.font-size * clamp(root.width / max(1px, natural.preferred-width), 0.72, 1); }
+}
+
+// Its picture, filling the place it is given: wide art whole, and dimmed behind it the same
+// art again, so that a place of another shape has no empty ends; an icon on its own colour.
+component Art inherits Rectangle {
+    in property <Giveaway> one;
+    in property <image> picture;
+    property <bool> wide: root.picture.width > root.picture.height * 1.3;
+    clip: true;
+    background: root.wide ? transparent : root.one.tint.darker(0.8);
+    property <float> shape: root.picture.width / max(1, root.picture.height) * (root.height / 1px) / max(1, root.width / 1px);
+    if root.wide && (root.shape < 0.95 || root.shape > 1.05) : Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.picture;
+        image-fit: cover;
+        accessible-role: none;
+        Rectangle { background: #0b0d12dc; }
+    }
+    if root.wide : Whole { picture: root.picture; corner: root.border-radius; }
+    if !root.wide : AppIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        initials: root.one.initials;
+        tint: root.one.tint;
+        icon: root.picture;
+        size: min(parent.height * 0.6, parent.width * 0.5);
+    }
+}
+
+// --- On a desktop or a phone ---
+
+// One of them, to press.
+component GiftCard inherits Rectangle {
+    in property <Giveaway> one;
+    callback chosen;
+    out property <bool> pointed: press.has-hover || press.has-focus;
+    border-radius: Theme.corner-large;
+    background: press.pressed ? Theme.pressed : root.pointed ? Theme.surface-2 : Theme.bg.with-alpha(Theme.high-contrast ? 1 : 0.6);
+    border-width: Theme.high-contrast ? 1px : 0px;
+    border-color: Theme.stroke;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.one.name;
+    accessible-description: said.all;
+    accessible-action-default => { root.chosen(); }
+    said := Said { one: root.one; }
+    press := Press { ring-radius: root.border-radius; clicked => { root.chosen(); } }
+    @children
+}
+
+// The first of them: its picture large, and all there is to say of it. The picture is
+// beside the words, or on a phone above them.
+component GiftLead inherits GiftCard {
+    in property <image> picture;
+    in property <bool> above;
+    // Beside the words: how wide the picture is.
+    in property <length> picture-width;
+    out property <length> needs: root.above ? root.width * 9 / 16 + words.preferred-height : max(root.picture-width * 9 / 16, words.preferred-height);
+    property <length> art-w: root.above ? root.width : root.picture-width;
+    property <length> art-h: root.art-w * 9 / 16;
+    // (Set in a little where the card is higher than its picture.)
+    property <length> art-y: root.above ? 0px : max(0px, (root.height - root.art-h) / 2);
+    property <length> art-x: min(root.art-y, 14px);
+    Art {
+        x: root.art-x;
+        y: root.art-y;
+        width: root.art-w;
+        height: root.art-h;
+        border-radius: root.art-x > 0px ? Theme.corner-small : root.border-radius;
+        one: root.one;
+        picture: root.picture;
+    }
+    if root.one.store != "" : FromStore { x: root.art-x + 10px; y: root.art-y + root.art-h - self.height - 10px; one: root.one; font-size: Theme.text-small; room: root.art-w - 20px; }
+    words := VerticalLayout {
+        // (As wide whether or not the picture is set in: how high it all is follows from this.)
+        x: parent.width - self.width;
+        y: root.above ? root.art-h : max(0px, (parent.height - self.height) / 2);
+        width: root.above ? parent.width : parent.width - root.picture-width - 14px;
+        height: self.preferred-height;
+        padding: 14px;
+        spacing: 7px;
+        Text { text: root.one.name; color: Theme.text; font-size: root.above ? 18px : 20px; font-weight: 800; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, self.font-size * 2.7); }
+        if root.one.line != "" : Text { text: root.one.line; color: Theme.text-dim; font-size: Theme.text-body; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, self.font-size * (root.above ? 2.7 : 3.9)); }
+        Price { one: root.one; font-size: Theme.text-heading; }
+        if root.one.left-in != 0 : TimeLeft { one: root.one; font-size: Theme.text-body; }
+    }
+}
+
+// Another, as a line: a small picture, its name, what it cost and how long is left.
+component GiftLine inherits GiftCard {
+    in property <image> picture;
+    out property <length> needs: words.preferred-height;
+    property <length> art-w: min(root.height * 16 / 9, root.width * 0.42);
+    Art { x: 0; y: 0; width: root.art-w; height: parent.height; border-radius: root.border-radius; one: root.one; picture: root.picture; }
+    words := VerticalLayout {
+        x: root.art-w;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - root.art-w;
+        height: self.preferred-height;
+        padding: 8px;
+        padding-left: 12px;
+        spacing: 3px;
+        Marquee { text: root.one.name; color: Theme.text; font-size: Theme.text-label; font-weight: 700; active: root.pointed; ground: root.background; }
+        Price { one: root.one; font-size: Theme.text-body; }
+        HorizontalLayout {
+            spacing: 10px;
+            if root.one.left-in != 0 : TimeLeft { one: root.one; font-size: Theme.text-small; }
+            Text { text: root.one.store; color: Theme.text-dim; font-size: Theme.text-small; overflow: elide; min-width: 0px; preferred-width: 0px; horizontal-stretch: 1; }
+        }
+    }
+}
+
+export component GiveawayBanner inherits Rectangle {
+    in property <[Giveaway]> games;
+    in property <string> title: @tr("Free for a limited time");
+    in property <string> note: @tr("Usually paid, and yours to keep once you have them");
+    // A phone's page.
+    in property <bool> compact;
+    // Which was chosen, by its `id`; and that all of them were asked for.
+    callback chosen(string);
+    callback all();
+    // Its picture, where there may be a larger one than the list came with.
+    pure callback art(Giveaway, bool) -> image;
+    art(one, large) => { one.picture }
+
+    property <length> pad: root.compact ? 14px : 20px;
+    property <length> gap: 12px;
+    property <length> across: root.width - 2 * root.pad;
+    property <int> count: root.games.length;
+    // Its picture above its words, or beside them; and the others under both, or beside.
+    property <bool> above: root.across < 520px;
+    property <bool> beside: root.across >= 860px && root.count > 1;
+    // Two of them on a wide page: one is no more than the other.
+    property <bool> twins: root.beside && root.count == 2;
+    // As many as fill whole lines, in one column or two: no place is left empty.
+    property <int> most: root.above ? 3 : !root.beside ? 4 : root.across >= 1240px ? 6 : 3;
+    property <int> others: root.count == 6 && root.most == 6 ? 4 : max(0, min(root.count - 1, root.most));
+    property <int> columns: root.others >= 4 || (root.others == 2 && !root.beside && !root.above) ? 2 : 1;
+    property <int> lines: root.others / root.columns;
+    property <length> line-w: root.beside ? (root.twins ? (root.across - root.gap) / 2 : root.columns == 2 ? clamp(root.across * 0.24, 300px, 360px) : clamp(root.across * 0.36, 300px, 420px)) : (root.across - (root.columns - 1) * root.gap) / root.columns;
+    property <length> others-w: root.columns * root.line-w + (root.columns - 1) * root.gap;
+    property <length> lead-w: root.beside ? root.across - root.others-w - root.gap : root.across;
+    property <length> lead-picture-w: root.count == 1 ? min(root.lead-w * 0.42, 460px) : min(root.lead-w * (root.twins ? 0.5 : 0.6), 560px);
+    property <length> line-least: probe.needs;
+    property <length> lines-least: root.lines * root.line-least + (root.lines - 1) * root.gap;
+    property <length> lead-h: root.count == 0 ? 0px : root.twins ? max(lead.needs, second.needs) : root.beside ? max(lead.needs, root.lines-least) : lead.needs;
+    property <length> line-h: root.beside ? (root.lead-h - (root.lines - 1) * root.gap) / max(1, root.lines) : root.line-least;
+    property <length> top: root.pad + head.preferred-height + 14px;
+    visible: root.count > 0;
+    height: root.count == 0 ? 0px : root.top + root.lead-h + (root.beside || root.lines == 0 ? 0px : root.gap + root.lines-least) + root.pad;
+    border-radius: 18px;
+    background: Gifts.ground;
+    border-width: 1px;
+    border-color: Theme.high-contrast ? Theme.stroke : Gifts.tone.with-alpha(0.34);
+
+    // How high each is: laid out once unseen, as nothing may be as high as itself.
+    lead := GiftLead { visible: false; width: root.lead-w; one: root.games[0]; above: root.above; picture-width: root.lead-picture-w; accessible-role: none; accessible-label: ""; }
+    second := GiftLead { visible: false; width: root.lead-w; one: root.games[1]; picture-width: root.lead-picture-w; accessible-role: none; accessible-label: ""; }
+    probe := GiftLine { visible: false; width: root.line-w; height: 60px; one: { name: "X", was: "X", left-in: 1, left: 1, store: "X" }; accessible-role: none; accessible-label: ""; }
+    head := HorizontalLayout {
+        x: root.pad;
+        y: root.pad;
+        width: root.across;
+        height: self.preferred-height;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                background: Gifts.tone.with-alpha(0.18);
+                Image { source: @image-url("icons/gift.svg"); colorize: Gifts.tone; width: 23px; height: 23px; accessible-role: none; }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            Text { text: root.title; color: Theme.text; font-size: root.compact ? 18px : 20px; font-weight: 800; wrap: word-wrap; }
+            Text { text: root.note; color: Theme.text-dim; font-size: Theme.text-body; wrap: word-wrap; }
+        }
+        if root.count > root.others + 1 : VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            ChoiceChip {
+                text: @tr("See all {}", root.count);
+                choice: false;
+                clicked => { root.all(); }
+            }
+        }
+    }
+    if root.count > 0 : GiftLead {
+        x: root.pad;
+        y: root.top;
+        width: root.lead-w;
+        height: root.lead-h;
+        one: root.games[0];
+        picture: root.art(root.games[0], true);
+        above: root.above;
+        picture-width: root.lead-picture-w;
+        chosen => { root.chosen(root.games[0].id); }
+    }
+    if root.twins : GiftLead {
+        x: root.pad + root.lead-w + root.gap;
+        y: root.top;
+        width: root.lead-w;
+        height: root.lead-h;
+        one: root.games[1];
+        picture: root.art(root.games[1], true);
+        picture-width: root.lead-picture-w;
+        chosen => { root.chosen(root.games[1].id); }
+    }
+    for i in root.twins ? 0 : root.others : GiftLine {
+        x: root.pad + (root.beside ? root.lead-w + root.gap : 0px) + Math.mod(i, root.columns) * (root.line-w + root.gap);
+        y: root.top + (root.beside ? 0px : root.lead-h + root.gap) + floor(i / root.columns) * (root.line-h + root.gap);
+        width: root.line-w;
+        height: root.line-h;
+        one: root.games[i + 1];
+        picture: root.art(root.games[i + 1], false);
+        chosen => { root.chosen(root.games[i + 1].id); }
+    }
+}
+
+// --- On a TV ---
+
+// One thing the remote stops at.
+component TvGift inherits Rectangle {
+    in property <string> name;
+    in property <string> about;
+    in property <bool> on;
+    in property <length> u;
+    in property <int> told;
+    callback clicked;
+    out property <color> ground: root.on ? Theme.surface-2 : Theme.high-contrast ? Theme.surface : Theme.bg.with-alpha(0.55);
+    border-radius: 10 * root.u;
+    clip: true;
+    background: root.ground;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-description: root.about;
+    accessible-item-index: root.on ? root.told : -1;
+    accessible-action-default => { root.clicked(); }
+    TouchArea { clicked => { root.clicked(); } }
+    @children
+    // (Over what it holds: a picture that reaches the edge would cover it.)
+    Rectangle {
+        border-radius: parent.border-radius;
+        border-width: root.on ? 2 * root.u : Theme.high-contrast ? 1 * root.u : 0;
+        border-color: root.on ? Theme.focus : Theme.stroke;
+    }
+}
+
+// As high as it is given, one stop on the way down a page. The app moves the remote along
+// it (`at`: the first is 0), and is told where a finger or a mouse pressed.
+export component TvGiveawayBanner inherits Rectangle {
+    in property <[Giveaway]> games;
+    in property <string> title: @tr("Free for a limited time");
+    in property <string> note: @tr("Usually paid, and yours to keep once you have them");
+    // The size everything is drawn at: 1/540 of the screen's height, times that of the text.
+    in property <length> u;
+    in property <bool> focused;
+    in property <int> at;
+    // What `accessible-item-index` the thing the remote is on has.
+    in property <int> told: -1;
+    callback chosen(int);
+    pure callback art(Giveaway, bool) -> image;
+    art(one, large) => { one.picture }
+
+    property <length> pad: 16 * root.u;
+    property <length> under: 40 * root.u;
+    property <length> room: root.height - root.under - 12 * root.u;
+    property <length> across: root.width - 2 * root.pad;
+    property <length> gap: 9 * root.u;
+    property <int> count: root.games.length;
+    // The first has room for its picture and its words; the others share what is left, each
+    // at least as wide as its words need, and no wider than its picture looks well at.
+    property <length> art-w: root.room * 16 / 9;
+    property <length> lead-least: root.art-w + 190 * root.u;
+    property <length> least: max(158 * root.u, clamp(widest.preferred-width, 0px, 230 * root.u) + 18 * root.u);
+    property <length> tile-w: root.count < 2 ? 0px : clamp((root.across - root.lead-least) / (root.count - 1) - root.gap, root.least, 220 * root.u);
+    property <length> lead-w: max(root.lead-least, root.across - (root.count - 1) * (root.tile-w + root.gap));
+    pure function start(i: int) -> length {
+        i <= 0 ? 0px : root.lead-w + root.gap + (i - 1) * (root.tile-w + root.gap)
+    }
+    property <length> end-of-at: root.start(root.at) + (root.at <= 0 ? root.lead-w : root.tile-w);
+    property <length> whole: root.start(root.count - 1) + (root.count < 2 ? root.lead-w : root.tile-w);
+    // The one the remote is on is whole, with the edge of the next to say there are more.
+    property <length> moved: !root.focused ? 0px : clamp(root.end-of-at + 30 * root.u - root.across, 0px, max(0px, root.whole - root.across));
+    animate moved { duration: Theme.glide; easing: ease-out; }
+    border-radius: 14 * root.u;
+    clip: true;
+    // (Flat where there is no graphics card to draw it.)
+    background: Theme.high-contrast ? Theme.surface : Theme.plain ? Gifts.ground : @linear-gradient(100deg, Theme.surface.mix(Gifts.tone, root.focused ? 0.72 : 0.79) 0%, Theme.surface.mix(Gifts.tone, root.focused ? 0.9 : 0.95) 70%);
+    border-width: 1 * root.u;
+    border-color: Theme.high-contrast ? Theme.stroke : Gifts.tone.with-alpha(root.focused ? 0.6 : 0.32);
+    animate border-color { duration: Theme.quick; }
+
+    // What stands under a tile's name, at its widest: a price of four figures, half a week.
+    measured := Said { one: { left-in: 2, left: 10 }; }
+    widest := HorizontalLayout {
+        visible: false;
+        spacing: 8 * root.u;
+        Cost { one: { was: "$39.99" }; font-size: 12.5 * root.u; }
+        Lasts { one: { left-in: 2, left: 10 }; words: measured.lasts; font-size: 11.5 * root.u; }
+    }
+    HorizontalLayout {
+        x: root.pad;
+        y: 9 * root.u;
+        width: root.across;
+        height: 24 * root.u;
+        spacing: 9 * root.u;
+        Rectangle {
+            width: 24 * root.u;
+            border-radius: 7 * root.u;
+            background: Gifts.tone.with-alpha(0.2);
+            Image { source: @image-url("icons/gift.svg"); colorize: Gifts.tone; width: 15 * root.u; height: 15 * root.u; accessible-role: none; }
+        }
+        Text { text: root.title; color: Theme.text; font-size: 17 * root.u; font-weight: 800; vertical-alignment: center; overflow: elide; }
+        Text { horizontal-stretch: 1; min-width: 0px; text: root.note; color: Theme.text-dim; font-size: 13 * root.u; vertical-alignment: center; overflow: elide; }
+    }
+    for one[i] in root.games : tile := TvGift {
+        property <bool> first: i == 0;
+        // (Under the picture, the name and a line. Where nothing may move, a long name is
+        // whole on two.)
+        property <bool> two-lines: self.on && Theme.reduce-motion && called.preferred-width > self.width - 18 * root.u;
+        property <length> art-h: self.first ? self.height : self.height - (self.two-lines ? 57 : 41) * root.u;
+        called := Text { visible: false; text: one.name; font-size: 13 * root.u; font-weight: 700; }
+        // How much smaller a tile's line is drawn to be whole: a long price ("CDN$ 79.98").
+        property <float> fits: clamp((self.width - 24 * root.u) / max(1px, line.preferred-width), 0.6, 1);
+        said := Said { one: one; }
+        line := HorizontalLayout {
+            visible: false;
+            spacing: 6 * root.u;
+            Cost { one: one; font-size: 12.5 * root.u; }
+            if one.left-in != 0 : Lasts { one: one; words: said.lasts; font-size: 11.5 * root.u; }
+        }
+        x: root.pad + root.start(i) - root.moved;
+        y: root.under;
+        width: self.first ? root.lead-w : root.tile-w;
+        height: root.room;
+        visible: self.x < root.width && self.x + self.width > 0;
+        u: root.u;
+        told: root.told;
+        name: one.name;
+        about: said.all;
+        on: root.focused && i == root.at;
+        clicked => { root.chosen(i); }
+        Art {
+            x: 0;
+            y: 0;
+            width: tile.first ? root.art-w : parent.width;
+            height: tile.art-h;
+            border-radius: tile.border-radius;
+            one: one;
+            picture: root.art(one, true);
+        }
+        if !tile.first : AllOff { x: parent.width - self.width - 6 * root.u; y: 6 * root.u; font-size: 12 * root.u; on-picture: true; }
+        if one.store != "" : FromStore { x: 6 * root.u; y: tile.art-h - self.height - 6 * root.u; one: one; font-size: 11.5 * root.u; room: (tile.first ? root.art-w : parent.width) - 12 * root.u; }
+        if tile.first : VerticalLayout {
+            x: root.art-w;
+            width: parent.width - root.art-w;
+            padding-left: 13 * root.u;
+            padding-right: 12 * root.u;
+            alignment: center;
+            spacing: 5 * root.u;
+            Text { text: one.name; color: Theme.text; font-size: 17 * root.u; font-weight: 800; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, 44 * root.u); }
+            // (Where the name takes one line, or there is no other to make room for.)
+            if one.line != "" && (root.count == 1 || root.room >= 112 * root.u) : Text { text: one.line; color: Theme.text-dim; font-size: 12.5 * root.u; wrap: root.count == 1 ? word-wrap : no-wrap; overflow: elide; height: min(self.preferred-height, 34 * root.u); }
+            Price { one: one; font-size: 15 * root.u; }
+            if one.left-in != 0 : TimeLeft { one: one; font-size: 12.5 * root.u; }
+        }
+        if !tile.first : VerticalLayout {
+            y: tile.art-h;
+            height: parent.height - self.y;
+            padding-left: 9 * root.u;
+            padding-right: 9 * root.u;
+            alignment: center;
+            spacing: 1 * root.u;
+            Marquee { text: one.name; color: Theme.text; font-size: 13 * root.u; font-weight: 700; active: tile.on; ground: tile.on ? tile.ground : transparent; }
+            HorizontalLayout {
+                spacing: 6 * root.u;
+                Cost { one: one; font-size: 12.5 * root.u * tile.fits; }
+                Rectangle { horizontal-stretch: 1; }
+                if one.left-in != 0 : Lasts { one: one; words: said.lasts; font-size: 11.5 * root.u * tile.fits; }
+            }
+        }
+    }
+}
