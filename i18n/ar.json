@@ -2,8 +2,11 @@
  "A protection": "حماية",
  "A risk": "خطر",
  "Access": "الوصول",
+ "Agree and show videos": "الموافقة وعرض مقاطع الفيديو",
  "Clear search": "مسح البحث",
  "Download check": "فحص التنزيل",
+ "Each opens on YouTube.": "يُفتح كل منها على YouTube.",
+ "Each opens where it is streamed. Nobody at Crumpet chooses or checks them.": "يُفتح كل بث حيث يُعرض. لا أحد في Crumpet يختارها أو يتحقق منها.",
  "Ends in {n} day": [
   "باقٍ {n} يوم",
   "باقٍ {n} يوم",
@@ -23,8 +26,11 @@
  "Ends within the hour": "ينتهي خلال ساعة",
  "Free": "مجاني",
  "Free for a limited time": "مجاني لفترة محدودة",
+ "From the channel {}. Each opens on YouTube.": "من قناة {}. يُفتح كل منها على YouTube.",
  "How it is built": "كيف يُبنى",
  "Less info": "معلومات أقل",
+ "Live now on {}": "مباشر الآن على {}",
+ "Live now on {} and {}": "مباشر الآن على {} و{}",
  "More info": "معلومات أكثر",
  "New line": "سطر جديد",
  "Open {}": "افتح {}",
@@ -39,9 +45,12 @@
  "Search apps": "البحث في التطبيقات",
  "See all {}": "عرض الكل ({})",
  "Sign in to GitHub": "تسجيل الدخول إلى GitHub",
+ "The newest videos of whoever makes this can be shown here. Crumpet's server asks YouTube for them, and their pictures come from YouTube, which then learns this device's network address. By going on you agree to YouTube's terms of service. You can take that back below the videos.": "يمكن عرض أحدث مقاطع الفيديو من صانعيه هنا. يطلبها خادم Crumpet من YouTube، وتأتي صورها من YouTube الذي يعرف عندئذٍ عنوان الشبكة لهذا الجهاز. بالمتابعة فإنك توافق على شروط خدمة YouTube. يمكنك التراجع عن ذلك أسفل مقاطع الفيديو.",
  "Updates": "التحديثات",
  "Usually paid, and yours to keep once you have them": "مدفوعة عادةً، وتبقى لك بعد الحصول عليها",
  "Usually {}": "السعر المعتاد {}",
+ "Videos on YouTube": "مقاطع الفيديو على YouTube",
+ "Watch {} on {}": "شاهد {} على {}",
  "Working": "قيد العمل",
  "Worth knowing": "يجدر معرفته",
  "Write it on your phone": "اكتبه على هاتفك",
@@ -82,5 +91,13 @@
   "{n} للمعرفة",
   "{n} للمعرفة",
   "{n} للمعرفة"
+ ],
+ "{n} viewer": [
+  "{n} مشاهد",
+  "{n} مشاهد",
+  "{n} مشاهدان",
+  "{n} مشاهدين",
+  "{n} مشاهدًا",
+  "{n} مشاهد"
  ]
 }

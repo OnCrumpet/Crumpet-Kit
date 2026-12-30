@@ -3,13 +3,19 @@
   "A protection",
   "A risk",
   "Access",
+  "Agree and show videos",
   "Clear search",
   "Download check",
+  "Each opens on YouTube.",
+  "Each opens where it is streamed. Nobody at Crumpet chooses or checks them.",
   "Ends within the hour",
   "Free",
   "Free for a limited time",
+  "From the channel {}. Each opens on YouTube.",
   "How it is built",
   "Less info",
+  "Live now on {}",
+  "Live now on {} and {}",
   "More info",
   "Open {}",
   "Permissions it asks for",
@@ -23,9 +29,12 @@
   "Search apps",
   "See all {}",
   "Sign in to GitHub",
+  "The newest videos of whoever makes this can be shown here. Crumpet's server asks YouTube for them, and their pictures come from YouTube, which then learns this device's network address. By going on you agree to YouTube's terms of service. You can take that back below the videos.",
   "Updates",
   "Usually paid, and yours to keep once you have them",
   "Usually {}",
+  "Videos on YouTube",
+  "Watch {} on {}",
   "Working",
   "Worth knowing"
  ],
@@ -53,6 +62,10 @@
   [
    "{n} to know",
    "{n} to know"
+  ],
+  [
+   "{n} viewer",
+   "{n} viewers"
   ]
  ],
  "messages": [

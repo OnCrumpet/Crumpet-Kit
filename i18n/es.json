@@ -2,8 +2,11 @@
  "A protection": "Una protección",
  "A risk": "Un riesgo",
  "Access": "Acceso",
+ "Agree and show videos": "Aceptar y mostrar vídeos",
  "Clear search": "Borrar búsqueda",
  "Download check": "Comprobación de la descarga",
+ "Each opens on YouTube.": "Cada uno se abre en YouTube.",
+ "Each opens where it is streamed. Nobody at Crumpet chooses or checks them.": "Cada uno se abre donde se emite. Nadie en Crumpet los elige ni los revisa.",
  "Ends in {n} day": [
   "Termina en {n} día",
   "Termina en {n} días"
@@ -15,8 +18,11 @@
  "Ends within the hour": "Menos de una hora",
  "Free": "Gratis",
  "Free for a limited time": "Gratis por tiempo limitado",
+ "From the channel {}. Each opens on YouTube.": "Del canal {}. Cada uno se abre en YouTube.",
  "How it is built": "Cómo se compila",
  "Less info": "Menos info",
+ "Live now on {}": "Ahora en directo en {}",
+ "Live now on {} and {}": "Ahora en directo en {} y {}",
  "More info": "Más info",
  "New line": "Nueva línea",
  "Open {}": "Abrir {}",
@@ -31,9 +37,12 @@
  "Search apps": "Buscar apps",
  "See all {}": "Ver los {}",
  "Sign in to GitHub": "Iniciar sesión en GitHub",
+ "The newest videos of whoever makes this can be shown here. Crumpet's server asks YouTube for them, and their pictures come from YouTube, which then learns this device's network address. By going on you agree to YouTube's terms of service. You can take that back below the videos.": "Aquí se pueden mostrar los vídeos más recientes de sus creadores. El servidor de Crumpet se los pide a YouTube, y las imágenes vienen de YouTube, que así conoce la dirección de red de este dispositivo. Si continúas, aceptas las condiciones del servicio de YouTube. Puedes retirarlo debajo de los vídeos.",
  "Updates": "Actualizaciones",
  "Usually paid, and yours to keep once you have them": "Normalmente de pago, y tuyos una vez que los tengas",
  "Usually {}": "Precio habitual: {}",
+ "Videos on YouTube": "Vídeos en YouTube",
+ "Watch {} on {}": "Ver {} en {}",
  "Working": "Trabajando",
  "Worth knowing": "Conviene saberlo",
  "Write it on your phone": "Escríbelo en tu teléfono",
@@ -58,5 +67,9 @@
  "{n} to know": [
   "{n} a saber",
   "{n} a saber"
+ ],
+ "{n} viewer": [
+  "{n} espectador",
+  "{n} espectadores"
  ]
 }
