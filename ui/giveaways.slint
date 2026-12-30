@@ -123,7 +123,8 @@ component FromStore inherits Rectangle {
 component Price inherits Rectangle {
     in property <Giveaway> one;
     in property <length> font-size;
-    property <bool> cut: all.preferred-width * 0.72 <= root.width;
+    // Whether there is room to say how much is off. (Where not, it is said on the picture.)
+    out property <bool> cut: all.preferred-width * 0.72 <= root.width;
     // (Letters are not exactly as much narrower as they are smaller.)
     property <float> fits: clamp((root.width - 2px) / max(1px, root.cut ? all.preferred-width : bare.preferred-width), 0.5, 1);
     min-width: 0px;
@@ -202,6 +203,7 @@ component GiftCard inherits Rectangle {
     in property <bool> first;
     callback chosen;
     out property <bool> pointed: press.has-hover || press.has-focus;
+    out property <bool> has-keyboard: press.has-focus;
     border-radius: Theme.corner-large;
     background: press.pressed ? Theme.pressed : root.pointed ? Theme.surface-2 : Theme.bg.with-alpha(Theme.high-contrast ? 1 : 0.6);
     border-width: Theme.high-contrast ? 1px : 0px;
@@ -238,6 +240,7 @@ component GiftLead inherits GiftCard {
         one: root.one;
         picture: root.picture;
     }
+    if !price.cut : AllOff { x: root.art-x + root.art-w - self.width - 10px; y: root.art-y + 10px; font-size: Theme.text-body; on-picture: true; }
     if root.one.store != "" : FromStore { x: root.art-x + 10px; y: root.art-y + root.art-h - self.height - 10px; one: root.one; font-size: Theme.text-small; room: root.art-w - 20px; }
     words := VerticalLayout {
         // (As wide whether or not the picture is set in: how high it all is follows from this.)
@@ -249,7 +252,7 @@ component GiftLead inherits GiftCard {
         spacing: 7px;
         Text { text: root.one.name; color: Theme.text; font-size: root.above ? 18px : 20px; font-weight: 800; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, self.font-size * 2.7); }
         if root.one.line != "" : Text { text: root.one.line; color: Theme.text-dim; font-size: Theme.text-body; wrap: word-wrap; overflow: elide; height: min(self.preferred-height, self.font-size * (root.above ? 2.7 : 3.9)); }
-        Price { one: root.one; font-size: Theme.text-heading; }
+        price := Price { one: root.one; font-size: Theme.text-heading; }
         if root.one.left-in != 0 : TimeLeft { one: root.one; font-size: Theme.text-body; }
     }
 }
@@ -260,6 +263,7 @@ component GiftLine inherits GiftCard {
     out property <length> needs: words.preferred-height;
     property <length> art-w: min(root.height * 16 / 9, root.width * 0.42);
     Art { x: 0; y: 0; width: root.art-w; height: parent.height; border-radius: root.border-radius; one: root.one; picture: root.picture; }
+    if !price.cut : AllOff { x: 6px; y: 6px; font-size: Theme.text-small; on-picture: true; }
     words := VerticalLayout {
         x: root.art-w;
         y: (parent.height - self.height) / 2;
@@ -269,7 +273,7 @@ component GiftLine inherits GiftCard {
         padding-left: 12px;
         spacing: 3px;
         Marquee { text: root.one.name; color: Theme.text; font-size: Theme.text-label; font-weight: 700; active: root.pointed; ground: root.background; }
-        Price { one: root.one; font-size: Theme.text-body; }
+        price := Price { one: root.one; font-size: Theme.text-body; }
         HorizontalLayout {
             spacing: 10px;
             if root.one.left-in != 0 : TimeLeft { one: root.one; font-size: Theme.text-small; }
@@ -293,6 +297,8 @@ export component GiveawayBanner inherits Rectangle {
     // Which was chosen, by its `id`; and that all of them were asked for.
     callback chosen(string);
     callback all();
+    // Whether that was with the keyboard, or a controller: what opens then has it too.
+    out property <bool> by-keyboard;
     // Its picture, where there may be a larger one than the list came with.
     pure callback art(Giveaway, bool) -> image;
     art(one, large) => { one.picture }
@@ -375,7 +381,7 @@ export component GiveawayBanner inherits Rectangle {
         picture: root.art(root.games[0], true);
         above: root.above;
         picture-width: root.lead-picture-w;
-        chosen => { root.chosen(root.games[0].id); }
+        chosen => { root.by-keyboard = self.has-keyboard; root.chosen(root.games[0].id); }
     }
     if root.twins : GiftLead {
         x: root.pad + root.lead-w + root.gap;
@@ -386,7 +392,7 @@ export component GiveawayBanner inherits Rectangle {
         first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
         picture: root.art(root.games[1], true);
         picture-width: root.lead-picture-w;
-        chosen => { root.chosen(root.games[1].id); }
+        chosen => { root.by-keyboard = self.has-keyboard; root.chosen(root.games[1].id); }
     }
     for i in root.twins ? 0 : root.others : GiftLine {
         x: root.pad + (root.beside ? root.lead-w + root.gap : 0px) + Math.mod(i, root.columns) * (root.line-w + root.gap);
@@ -396,7 +402,7 @@ export component GiveawayBanner inherits Rectangle {
         one: root.games[i + 1];
         first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
         picture: root.art(root.games[i + 1], false);
-        chosen => { root.chosen(root.games[i + 1].id); }
+        chosen => { root.by-keyboard = self.has-keyboard; root.chosen(root.games[i + 1].id); }
     }
 }
 

@@ -892,7 +892,11 @@ fn the_keyboard_comes_back_to_the_one_that_was_opened() {
             page.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
             settle();
             let there = at != "id2" || count > 2;
-            assert_eq!(page.get_chosen(), if there { at } else { "" }, "{count}");
+            assert_eq!(
+                (page.get_chosen().as_str(), page.get_by_keyboard()),
+                (if there { at } else { "" }, there),
+                "{count}"
+            );
         }
     }
     let page = Given::new().unwrap();
@@ -904,6 +908,27 @@ fn the_keyboard_comes_back_to_the_one_that_was_opened() {
     page.set_beside_from(780.0);
     settle();
     assert!(page.get_needs() < below * 0.75, "{} of {below}", page.get_needs());
+}
+
+/// However little room a card has: beside the price, or on the picture.
+#[test]
+fn every_one_of_them_says_how_much_is_off() {
+    i_slint_backend_testing::init_no_event_loop();
+    let page = Given::new().unwrap();
+    page.show().unwrap();
+    page.set_beside_from(780.0);
+    for width in [340.0, 390.0, 700.0, 800.0, 852.0, 1000.0, 1300.0] {
+        page.window().set_size(slint::LogicalSize::new(width, 1400.0));
+        page.set_compact(width < 600.0);
+        page.set_games(given_away(3));
+        settle();
+        let off: Vec<Box4> = ElementHandle::find_by_accessible_label(&page, "−100%").map(|one| place(&one)).collect();
+        for at in 0..3 {
+            let name = format!("Lantern Keepers of the Northern Shore, Part {at}");
+            let card = place(&ElementHandle::find_by_accessible_label(&page, &name).next().unwrap());
+            assert!(off.iter().any(|one| within(*one, card)), "{at} at {width}: {off:?} in {card:?}");
+        }
+    }
 }
 
 /// "Ends within the hour" as long as a language makes it.
