@@ -1,0 +1,263 @@
+// What an app needs to show music: a cover drawn for a record that has no picture, and a song
+// in a list of them.
+import { Theme } from "theme.slint";
+import { Sounds, Reach } from "widgets.slint";
+
+// A record's cover where there is no picture of it: its name in type under a figure of plain
+// shapes. The figure and its colours are of the app's making, by a number and two colours it
+// takes from whatever tells the record from another: the same record always looks the same,
+// and a row of them does not look like a row of empty boxes.
+export component Sleeve inherits Rectangle {
+    in property <string> name;
+    // The paper it is printed on, and the ink. The paper is darkened until white words can be
+    // read on it, whatever colour it is (`tests/contrast.rs`).
+    in property <color> tint;
+    in property <color> ink: root.tint.brighter(0.6);
+    // Which figure, and how it lies: any number from 0 up.
+    in property <int> figure;
+    in property <length> font-size: Theme.text-label;
+    // The names of the figures end here; the rest of the number moves their parts about.
+    property <int> kinds: 8;
+    property <int> kind: mod(max(0, root.figure), root.kinds);
+    property <int> turn: mod(floor(max(0, root.figure) / root.kinds), 5);
+    property <color> paper: root.tint.mix(#10131a, 0.4).with-alpha(1);
+    property <color> half: root.ink.mix(root.paper, 0.45).with-alpha(1);
+    // The figure keeps off the paper's edge by as much as its round corners take away: without
+    // a graphics card Slint cuts straight, and what is drawn there would stick out of them.
+    property <length> edge: 0.3 * root.border-radius;
+    // The figure's room is above the words, and it never comes under them.
+    property <length> art: max(0px, root.height - words.height - 1.4 * root.font-size - root.edge);
+    property <length> unit: root.width / 12;
+    clip: true;
+    background: root.paper;
+    accessible-role: none;
+    Rectangle {
+        x: root.edge;
+        y: root.edge;
+        width: root.width - 2 * root.edge;
+        height: root.art;
+        clip: true;
+        // A sun going down.
+        if root.kind == 0 : Rectangle {
+            property <length> across: root.art * 1.2;
+            Rectangle { x: (root.width - self.width) * (0.2 + 0.15 * root.turn); y: root.art * 0.28; width: parent.across; height: self.width; border-radius: self.width / 2; background: root.ink; }
+            for i in 3 : Rectangle { y: root.art * (0.62 + 0.13 * i); height: root.art * (0.025 + 0.02 * i); background: root.paper; }
+        }
+        // A record, half out of view.
+        if root.kind == 1 : Rectangle {
+            for i in 5 : Rectangle {
+                property <length> across: root.width * (1.1 - 0.22 * i);
+                x: root.width * (0.3 + 0.12 * root.turn) - self.across / 2;
+                y: root.art * 0.45 - self.across / 2;
+                width: self.across;
+                height: self.across;
+                border-radius: self.across / 2;
+                background: mod(i, 2) == 0 ? root.half : root.paper;
+            }
+            Rectangle { x: root.width * (0.3 + 0.12 * root.turn) - self.width / 2; y: root.art * 0.45 - self.height / 2; width: root.width * 0.16; height: self.width; border-radius: self.width / 2; background: root.ink; }
+        }
+        // How loud it is.
+        if root.kind == 2 : Rectangle {
+            for i in 9 : Rectangle {
+                property <float> high: 0.25 + 0.65 * abs(sin((i * 47 + 20 + root.turn * 31) * 1deg));
+                x: root.unit * (0.75 + 1.2 * i);
+                y: root.art - self.height;
+                width: root.unit * 0.8;
+                height: root.art * self.high;
+                border-top-left-radius: 2px;
+                border-top-right-radius: 2px;
+                background: mod(i + root.turn, 3) == 0 ? root.ink : root.half;
+            }
+        }
+        // Stripes, each thicker than the last.
+        if root.kind == 3 : Rectangle {
+            for i in 6 : Rectangle {
+                x: root.width * 0.04 * root.turn * i;
+                y: root.art * (0.08 + 0.028 * i * (i + 1) / 2 + 0.07 * i);
+                height: root.art * (0.03 + 0.022 * i);
+                background: mod(i, 2) == 0 ? root.ink : root.half;
+            }
+        }
+        // Dots, of which one is another.
+        if root.kind == 4 : Rectangle {
+            for i in 15 : Rectangle {
+                property <length> step: min(root.width / 5.4, root.art / 3.2);
+                x: (root.width - 5 * self.step) / 2 + self.step * (mod(i, 5) + 0.5) - self.width / 2;
+                y: (root.art - 3 * self.step) / 2 + self.step * (floor(i / 5) + 0.5) - self.height / 2 + root.art * 0.03;
+                width: self.step * (i == 3 + 2 * root.turn ? 0.94 : 0.5);
+                height: self.width;
+                border-radius: self.width / 2;
+                background: i == 3 + 2 * root.turn ? root.ink : root.half;
+            }
+        }
+        // Two that meet.
+        if root.kind == 5 : Rectangle {
+            property <length> across: min(root.width * 0.62, root.art * 0.86);
+            Rectangle { x: root.width * 0.34 - self.width / 2; y: root.art * (0.44 + 0.03 * root.turn) - self.height / 2; width: parent.across; height: self.width; border-radius: self.width / 2; background: root.half; }
+            Rectangle { x: root.width * 0.64 - self.width / 2; y: root.art * (0.6 - 0.03 * root.turn) - self.height / 2; width: parent.across; height: self.width; border-radius: self.width / 2; background: root.ink.with-alpha(0.82); }
+        }
+        // Steps up, or down.
+        if root.kind == 6 : Rectangle {
+            for i in 6 : Rectangle {
+                x: root.width / 6 * (mod(root.turn, 2) == 0 ? i : 5 - i);
+                y: root.art - self.height;
+                width: root.width / 6 + 1px;
+                height: root.art * (0.15 + 0.13 * i);
+                background: root.half.mix(root.ink, 1 - i / 5);
+            }
+        }
+        // Hills, one behind another, and what stands over them.
+        if root.kind == 7 : Rectangle {
+            Rectangle { x: root.width * (0.12 + 0.16 * root.turn); y: root.art * 0.14; width: root.width * 0.2; height: self.width; border-radius: self.width / 2; background: root.ink; }
+            Rectangle { x: -0.3 * root.width; y: root.art * 0.55; width: root.width * 1.1; height: self.width; border-radius: self.width / 2; background: root.half; }
+            Rectangle { x: root.width * 0.35; y: root.art * 0.7; width: root.width * 1.1; height: self.width; border-radius: self.width / 2; background: root.half.mix(root.ink, 0.6); }
+        }
+    }
+    words := Text {
+        x: 0.8 * root.font-size;
+        y: root.height - self.height - 0.7 * root.font-size;
+        width: root.width - 1.6 * root.font-size;
+        // (Two lines at most, and at least the room of one.)
+        height: min(self.preferred-height, line.preferred-height * 2);
+        text: root.name;
+        color: white;
+        font-size: root.font-size;
+        font-weight: 800;
+        wrap: word-wrap;
+        overflow: elide;
+        vertical-alignment: top;
+        accessible-role: none;
+    }
+    line := Text { visible: false; text: "X"; font-size: root.font-size; font-weight: 800; accessible-role: none; }
+}
+
+// A song in a list: its number, its name, who plays it where that is not who the list is of,
+// and how long it is. On a TV the page has the keyboard, and says which one the remote is on
+// (`focused`).
+export component SongRow inherits Rectangle {
+    // "3", or "2-3" on a second disc; nothing is drawn, and no room kept, without one.
+    in property <string> number;
+    // How wide the numbers of its list are, by their letters.
+    in property <int> number-letters: 2;
+    in property <string> name;
+    in property <string> by;
+    // "3:42"
+    in property <string> length;
+    // What a screen reader says after the name: with the length in words.
+    in property <string> spoken: root.by + (root.by != "" && root.length != "" ? ", " : "") + root.length;
+    // Pressing it does something: it is a line of text otherwise, and no button.
+    in property <bool> can;
+    in property <bool> tv;
+    in property <bool> focused;
+    // Which highlight that is to a screen reader, by the number the page delegates its own to
+    // (`accessible-delegate-focus`), where there is a page that does.
+    in property <int> told-as: -1;
+    // There is no line under the last.
+    in property <bool> last;
+    in property <length> font-size: Theme.text-label;
+    callback clicked;
+    out property <bool> has-focus: fs.has-focus;
+    public function take-focus() { fs.focus(); }
+    property <bool> on-it: root.tv && root.focused;
+    property <string> told-name: (root.number != "" ? root.number + ". " : "") + root.name;
+    // Taller under a finger, as whatever can be pressed is.
+    height: max(root.can ? Theme.hit : 0px, inner.preferred-height);
+    border-radius: Theme.corner-small;
+    background: root.on-it || (press.has-hover && root.can) ? Theme.surface-2 : transparent;
+    border-width: root.on-it ? 3px : fs.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+    // (What it is to a screen reader cannot change in one element: so there are two.)
+    if root.can : Rectangle {
+        accessible-role: button;
+        accessible-item-index: root.on-it ? root.told-as : -1;
+        accessible-label: root.told-name;
+        accessible-description: root.spoken;
+        accessible-action-default => { root.clicked(); }
+    }
+    if !root.can : Rectangle {
+        accessible-role: text;
+        accessible-label: root.told-name;
+        accessible-description: root.spoken;
+    }
+    if !root.last && !root.on-it : Rectangle {
+        x: 0.7 * root.font-size;
+        y: root.height - 1px;
+        width: root.width - 2 * self.x;
+        height: 1px;
+        background: Theme.stroke;
+    }
+    fs := FocusScope {
+        // (A TV's page has the keyboard itself.)
+        enabled: root.can && !root.tv;
+        focus-on-click: false;
+        focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+        key-pressed(event) => {
+            // (One that is not enabled is still given the key where nothing else has it.)
+            if (root.can && !root.tv && (event.text == Key.Return || event.text == " ")) {
+                if (!event.repeat) {
+                    root.clicked();
+                }
+                return accept;
+            }
+            reject
+        }
+        press := TouchArea {
+            enabled: root.can;
+            mouse-cursor: root.can ? pointer : default;
+            clicked => {
+                if (!root.tv) {
+                    Sounds.play(1);
+                }
+                root.clicked();
+            }
+        }
+    }
+    widest := Text { visible: false; text: root.number-letters > 3 ? "00-00" : root.number-letters > 2 ? "0-00" : "00"; font-size: root.font-size; accessible-role: none; }
+    inner := HorizontalLayout {
+        x: 0px;
+        width: root.width;
+        y: (root.height - self.height) / 2;
+        height: self.preferred-height;
+        padding: 0.55 * root.font-size;
+        padding-left: 0.7 * root.font-size;
+        padding-right: 0.7 * root.font-size;
+        spacing: 0.9 * root.font-size;
+        if root.number != "" : Text {
+            width: widest.preferred-width;
+            text: root.number;
+            color: Theme.text-dim;
+            font-size: root.font-size;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 0.1 * root.font-size;
+            Text {
+                text: root.name;
+                color: Theme.text;
+                font-size: root.font-size;
+                font-weight: 600;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if root.by != "" : Text {
+                text: root.by;
+                color: Theme.text-dim;
+                font-size: 0.9 * root.font-size;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        if root.length != "" : Text {
+            text: root.length;
+            color: Theme.text-dim;
+            font-size: root.font-size;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

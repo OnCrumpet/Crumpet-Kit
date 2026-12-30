@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard, WhereRow, SignInPanel, SignInWords, Strip, ArtCard } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard, WhereRow, SignInPanel, SignInWords, Strip, ArtCard, SongRow } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -243,6 +243,54 @@ export component Cards inherits Window {
                 }
             }
             HorizontalLayout { alignment: start; Button { text: "Below"; clicked => { root.pressed += 1; } } }
+        }
+    }
+}
+
+// Records without a picture beside one that has, someone who plays them, and the songs of one.
+export component Records inherits Window {
+    title: "Records";
+    width: 1360px;
+    height: 620px;
+    background: Theme.bg;
+    in property <image> picture;
+    in property <image> photo;
+    in property <bool> tv;
+    in property <int> on: -1;
+    out property <int> pressed: -1;
+    out property <int> presses;
+    in property <[string]> names: ["Paper Boats", "How to Fold a Comet and Other Things Nobody Has Asked For", "Window Left Open", "ABC", "Harbour Lights", "夜のバスの讃美歌", "Steps", "Hills"];
+    VerticalLayout {
+        padding: 24px;
+        spacing: 20px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            for name[i] in root.names : CoverCard {
+                name: name;
+                note: "The Lantern Choir";
+                shape: 1;
+                cover-w: 146px;
+                figure: i + 8 * i;
+                tint: [#c64d71, #f2ca43, #3d7bc9, #0d740a, #6a4d91, #d45e00, #ffffff, #2496a6][i];
+                ink: [#ffd9a0, #f2ca43, #ff9d7a, #b2dd46, #fea2b8, #ffe08a, #ffffff, #f2bd6b][i];
+                tv: root.tv;
+            }
+        }
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            CoverCard { name: "Juno Vale"; note: "Artist"; shape: 1; cover-w: 146px; round: true; initials: "JV"; tint: #6a4d91; tv: root.tv; focused: root.on == 0; }
+            CoverCard { name: "The Lantern Choir"; note: "Artist"; shape: 1; cover-w: 146px; round: true; initials: "LC"; tint: #0d740a; picture: root.photo; tv: root.tv; }
+            CoverCard { name: "With a picture"; note: "Juno Vale"; shape: 1; cover-w: 146px; figure: 3; tint: #0d740a; picture: root.picture; tv: root.tv; }
+            VerticalLayout {
+                width: 520px;
+                alignment: start;
+                SongRow { number: "1"; name: "Low Tide"; length: "3:42"; can: true; tv: root.tv; focused: root.on == 1; clicked => { root.pressed = 1; root.presses += 1; } }
+                SongRow { number: "2"; name: "A Song With a Very Long Name That Has to Go Over Two Lines of the List"; by: "The Lantern Choir, Juno Vale"; length: "1:03:05"; can: true; tv: root.tv; focused: root.on == 2; clicked => { root.pressed = 2; root.presses += 1; } }
+                SongRow { number: "3"; name: "Only to be read"; length: "0:58"; spoken: "58 seconds"; last: true; tv: root.tv; clicked => { root.pressed = 3; root.presses += 1; } }
+            }
         }
     }
 }
