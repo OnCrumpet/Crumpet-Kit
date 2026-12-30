@@ -946,6 +946,50 @@ fn the_bar_has_the_same_buttons_on_a_phone() {
     }
 }
 
+/// Right on a remote comes to each button of the bar in turn, whether or not there is a field
+/// on the page to write in, and not to the line, which a remote could not leave sideways.
+#[test]
+fn a_remote_goes_along_the_bar() {
+    i_slint_backend_testing::init_no_event_loop();
+    for searches in [false, true] {
+        for live in [false, true] {
+            let window = listening(live, false);
+            window.set_searches(searches);
+            settle();
+            let (first, others): (_, &[&str]) = match live {
+                false => ("show", &["skip -15", "toggle", "skip 30", "keep", "elsewhere", "stop"]),
+                true => ("show", &["toggle", "keep", "elsewhere", "stop"]),
+            };
+            let arrow = |way: Way| {
+                window.global::<Reach>().set_going_round(true);
+                i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(1));
+                step(
+                    &window,
+                    way,
+                    false,
+                    true,
+                    |window| said(window.global::<Reach>()),
+                    |window| window.global::<Reach>().set_going_round(false),
+                );
+                settle();
+                window.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Return.into() });
+                window.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Return.into() });
+                settle();
+                window.get_told().to_string()
+            };
+            let what = format!("a field: {searches}, live: {live}");
+            // (Down to the bar, which it comes to somewhere, and to the beginning of it.)
+            for _ in 0..8 {
+                arrow(Way::Down);
+            }
+            let back: Vec<String> = (0..8).map(|_| arrow(Way::Left)).collect();
+            assert_eq!(back.last().map(String::as_str), Some(first), "{what}: {back:?}");
+            let along: Vec<String> = others.iter().map(|_| arrow(Way::Right)).collect();
+            assert_eq!(along, others, "{what}");
+        }
+    }
+}
+
 /// A station has no beginning to go back to: neither the line nor the buttons that skip.
 #[test]
 fn a_station_cannot_be_wound() {
@@ -1062,7 +1106,7 @@ fn an_episodes_words_take_two_lines() {
     let window = listening(false, true);
     let row = |label: &str| named(&window, label).unwrap().size().height;
     let (words, none) = (row("The first episode"), row("One that was heard"));
-    assert!(words > none + 20.0 && words < none + 55.0, "{words} beside {none}");
+    assert!(words > none + 30.0 && words < none + 55.0, "{words} beside {none}");
 }
 
 /// A remote's buttons tell which one was pressed, say in words what the one it is on does,

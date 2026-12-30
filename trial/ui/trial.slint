@@ -234,10 +234,13 @@ export component Listening inherits Window {
     in property <image> picture;
     out property <string> told;
     in-out property <bool> open <=> bar.open;
+    // A page with something to search in, as an app's often is.
+    in property <bool> searches;
     VerticalLayout {
         padding: 20px;
         spacing: 16px;
         alignment: start;
+        if root.searches : SearchField { }
         HorizontalLayout {
             spacing: 6px;
             alignment: start;

@@ -2,7 +2,7 @@
 // station or a show, and an episode in a list. For radio, podcasts, music and audiobooks
 // alike: each part is given words, a picture and a number, and knows of none of them.
 import { Theme } from "theme.slint";
-import { AppIcon, Busy, Marquee, Press, SecondRing, Sounds } from "widgets.slint";
+import { AppIcon, Busy, Marquee, Press, Reach, SecondRing, Sounds } from "widgets.slint";
 
 // What is on, as the bar shows it.
 export struct SoundOn {
@@ -173,6 +173,10 @@ export component SoundLine inherits Rectangle {
     fs := FocusScope {
         enabled: root.enabled;
         focus-on-click: false;
+        // (A remote going round passes over it, as its Left and Right are the line's own and
+        // the buttons beside it go back and on. It says where it is to nobody, and would be
+        // taken for the page's text field.)
+        focus-on-tab-navigation: !Reach.going-round;
         key-pressed(event) => {
             if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
                 root.sought(clamp(root.value + (event.text == Key.RightArrow ? 0.02 : -0.02), 0, 1));
