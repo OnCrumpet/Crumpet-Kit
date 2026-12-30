@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard, CoverCard } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, CoverCard, WhereRow, SignInPanel, SignInWords, Strip, ArtCard } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -57,6 +57,47 @@ export component Trial inherits Window {
     }
 }
 
+// A sign-in under way, as a TV, a desk and a phone show it.
+export component SigningIn inherits Window {
+    preferred-width: 960px;
+    preferred-height: 540px;
+    background: Theme.bg;
+    in property <bool> tv;
+    in property <bool> narrow;
+    in property <bool> handheld;
+    in property <bool> alone;
+    in property <bool> can-here: true;
+    in property <bool> by-keys;
+    in property <image> code;
+    in property <string> letters;
+    in property <string> lines;
+    out property <int> here;
+    out property <int> stopped;
+    // (A page that waits for nothing: what comes with the keyboard comes after it.)
+    in property <bool> away;
+    VerticalLayout {
+        padding: 24px;
+        alignment: start;
+        if !root.away : SignInPanel {
+            tv: root.tv;
+            narrow: root.narrow;
+            handheld: root.handheld;
+            alone: root.alone;
+            can-here: root.can-here;
+            by-keys: root.by-keys;
+            code: root.code;
+            page: "example.com/signin";
+            letters: root.letters;
+            lines: root.lines;
+            note: root.handheld ? SignInWords.sealed-handheld : SignInWords.sealed-tv;
+            about: root.alone ? "No other device can reach this one." : "";
+            stop-name: "Stop waiting for the shop";
+            here => { root.here += 1; }
+            stop => { root.stopped += 1; }
+        }
+    }
+}
+
 // The shared ways to show a picture, beside each other on black.
 export component Pictures inherits Window {
     width: 400px;
@@ -109,6 +150,34 @@ export component Covers inherits Window {
                 seen => { root.seen += 1; }
             }
         }
+    }
+}
+
+// The places something can be had, as a film's page lists them.
+export component Places inherits Window {
+    title: "Places";
+    background: Theme.bg;
+    in property <image> logo;
+    in property <bool> tv;
+    in property <int> on: -1;
+    // What a TV's page delegates its own focus to.
+    in property <int> told: -1;
+    in property <length> font: Theme.text-label;
+    out property <int> pressed: -1;
+    out property <int> presses;
+    // What is not certain is written in this, and what pressing does in that.
+    out property <color> of-doubt: Theme.warn;
+    out property <color> of-action: Theme.accent;
+    preferred-width: 520px;
+    preferred-height: 460px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 10px;
+        alignment: start;
+        WhereRow { name: "Jellyfin at home"; initials: "J"; tint: #6a4d91; how: "In your own library"; action: "Open"; best: true; tv: root.tv; focused: root.on == 0; font-size: root.font; clicked => { root.pressed = 0; root.presses += 1; } }
+        WhereRow { name: "Netflix"; logo: root.logo; how: "With a subscription"; action: "Open"; tv: root.tv; focused: root.on == 1; font-size: root.font; clicked => { root.pressed = 1; root.presses += 1; } }
+        WhereRow { name: "Apple TV"; initials: "AT"; tint: #2f7ec4; how: "Rent from €3.99"; unsure: "It may not be there in your country."; action: "Search there"; tv: root.tv; focused: root.on == 2; told-as: root.told; font-size: root.font; clicked => { root.pressed = 2; root.presses += 1; } }
+        WhereRow { name: "A cinema"; initials: "C"; tint: #719300; how: "Shown there in June"; tv: root.tv; focused: root.on == 3; font-size: root.font; clicked => { root.pressed = 3; root.presses += 1; } }
     }
 }
 

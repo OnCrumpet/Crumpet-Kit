@@ -21,5 +21,15 @@ pub fn facts() -> ModelRc<SafetyFact> {
     ]))
 }
 
+/// Something that looks like a code to scan, and leads nowhere.
+pub fn code() -> slint::Image {
+    let mut dots = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(29, 29);
+    for (at, dot) in dots.make_mut_slice().iter_mut().enumerate() {
+        let shade = if at * at % 7 < 3 { 0 } else { 255 };
+        *dot = slint::Rgb8Pixel::new(shade, shade, shade);
+    }
+    slint::Image::from_rgb8(dots)
+}
+
 #[cfg(test)]
 mod tests;
