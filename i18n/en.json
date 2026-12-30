@@ -5,6 +5,9 @@
   "Access",
   "Clear search",
   "Download check",
+  "Ends within the hour",
+  "Free",
+  "Free for a limited time",
   "How it is built",
   "Less info",
   "More info",
@@ -18,13 +21,23 @@
   "Scroll right",
   "Search",
   "Search apps",
+  "See all {}",
   "Sign in to GitHub",
   "Updates",
+  "Usually paid, and yours to keep once you have them",
   "Usually {}",
   "Working",
   "Worth knowing"
  ],
  "counted": [
+  [
+   "Ends in {n} day",
+   "Ends in {n} days"
+  ],
+  [
+   "Ends in {n} hour",
+   "Ends in {n} hours"
+  ],
   [
    "{n} protection",
    "{n} protections"

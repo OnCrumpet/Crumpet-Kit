@@ -4,6 +4,15 @@
  "Access": "访问权限",
  "Clear search": "清除搜索",
  "Download check": "下载检查",
+ "Ends in {n} day": [
+  "还剩 {n} 天"
+ ],
+ "Ends in {n} hour": [
+  "还剩 {n} 小时"
+ ],
+ "Ends within the hour": "一小时内结束",
+ "Free": "免费",
+ "Free for a limited time": "限时免费",
  "How it is built": "构建方式",
  "Less info": "收起信息",
  "More info": "更多信息",
@@ -18,8 +27,10 @@
  "Scroll right": "向右滚动",
  "Search": "搜索",
  "Search apps": "搜索应用",
+ "See all {}": "查看全部 {} 个",
  "Sign in to GitHub": "登录 GitHub",
  "Updates": "更新",
+ "Usually paid, and yours to keep once you have them": "平时需付费，领取后归你所有",
  "Usually {}": "原价 {}",
  "Working": "处理中",
  "Worth knowing": "值得了解",

@@ -1,6 +1,6 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard, Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner } from "@CrumpetKit";
 
-export { Theme, Sounds, SystemKeyboard, Reach }
+export { Gifts, Theme, Sounds, SystemKeyboard, Reach }
 
 // One of each shared part, in a window of an app that knows nothing else of them.
 export component Trial inherits Window {
@@ -131,5 +131,51 @@ export component Cards inherits Window {
             }
             HorizontalLayout { alignment: start; Button { text: "Below"; clicked => { root.pressed += 1; } } }
         }
+    }
+}
+
+// What is given away, on a page of a desktop or a phone.
+export component Given inherits Window {
+    preferred-width: 1000px;
+    preferred-height: 600px;
+    background: Theme.bg;
+    in property <[Giveaway]> games;
+    in property <bool> compact;
+    out property <string> chosen;
+    out property <int> all-asked;
+    out property <length> needs: banner.height;
+    banner := GiveawayBanner {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        games: root.games;
+        compact: root.compact;
+        chosen(id) => { root.chosen = id; }
+        all => { root.all-asked += 1; }
+    }
+}
+
+// And on a TV, as high as a row of tiles there.
+export component GivenTv inherits Window {
+    preferred-width: 1920px;
+    preferred-height: 1080px;
+    background: Theme.tv-sky-bottom;
+    in property <[Giveaway]> games;
+    in property <int> at;
+    in property <bool> focused: true;
+    in property <float> text-size: 1;
+    out property <int> chosen: -1;
+    property <length> u: root.height / 540 * root.text-size;
+    TvGiveawayBanner {
+        x: 48 * root.u;
+        y: 100 * root.u;
+        width: root.width - 96 * root.u;
+        height: 172 * root.u;
+        u: root.u;
+        games: root.games;
+        at: root.at;
+        focused: root.focused;
+        told: 90;
+        chosen(i) => { root.chosen = i; }
     }
 }
