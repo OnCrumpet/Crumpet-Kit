@@ -227,6 +227,8 @@ export component Given inherits Window {
     background: Theme.bg;
     in property <[Giveaway]> games;
     in property <bool> compact;
+    in property <string> keyboard-at;
+    in property <length> beside-from: 860px;
     out property <string> chosen;
     out property <int> all-asked;
     out property <length> needs: banner.height;
@@ -236,6 +238,8 @@ export component Given inherits Window {
         width: root.width;
         games: root.games;
         compact: root.compact;
+        keyboard-at: root.keyboard-at;
+        beside-from: root.beside-from;
         chosen(id) => { root.chosen = id; }
         all => { root.all-asked += 1; }
     }

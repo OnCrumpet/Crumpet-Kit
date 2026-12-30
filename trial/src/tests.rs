@@ -391,7 +391,9 @@ fn a_sign_in_under_way_is_all_in_sight() {
     press("Stop waiting for the shop");
     assert_eq!((window.get_here(), window.get_stopped()), (1, 1));
     // What is sent is sealed with this device's own code, and it says which device that is.
-    let sealed = |on: &str| format!("What your phone sends is sealed with a key made from this code, which only this {on} has: enter it nowhere else. Both must be on the same home network.");
+    let sealed = |on: &str| {
+        format!("What your phone sends is sealed with a key made from this code, which only this {on} has: enter it nowhere else. Both must be on the same home network.")
+    };
     assert!(there(&sealed("TV")).is_some() && there(&sealed("handheld")).is_none());
     window.set_handheld(true);
     settle();
@@ -869,6 +871,39 @@ fn what_is_given_away_says_what_it_saves_and_until_when() {
     settle();
     assert!(named("Lantern Keepers of the Northern Shore, Part 3").is_some());
     assert!(ElementHandle::find_by_element_type_name(&page, "ChoiceChip").next().is_none());
+}
+
+/// Back from the page of one of them, Return opens the same one again. And where a page has
+/// little room below, the others go beside the first from a smaller width on.
+#[test]
+fn the_keyboard_comes_back_to_the_one_that_was_opened() {
+    i_slint_backend_testing::init_no_event_loop();
+    for at in ["id0", "id1", "id2"] {
+        // (Two are both large, on a wide page.)
+        for count in [2, 4] {
+            let page = Given::new().unwrap();
+            page.show().unwrap();
+            page.window().set_size(slint::LogicalSize::new(1000.0, 600.0));
+            page.set_keyboard_at(at.into());
+            page.set_games(given_away(count));
+            settle();
+            let text: slint::SharedString = slint::platform::Key::Return.into();
+            page.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+            page.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+            settle();
+            let there = at != "id2" || count > 2;
+            assert_eq!(page.get_chosen(), if there { at } else { "" }, "{count}");
+        }
+    }
+    let page = Given::new().unwrap();
+    page.show().unwrap();
+    page.window().set_size(slint::LogicalSize::new(850.0, 540.0));
+    page.set_games(given_away(3));
+    settle();
+    let below = page.get_needs();
+    page.set_beside_from(780.0);
+    settle();
+    assert!(page.get_needs() < below * 0.75, "{} of {below}", page.get_needs());
 }
 
 /// "Ends within the hour" as long as a language makes it.

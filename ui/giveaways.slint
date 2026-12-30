@@ -198,6 +198,8 @@ component Art inherits Rectangle {
 // One of them, to press.
 component GiftCard inherits Rectangle {
     in property <Giveaway> one;
+    // It has the keyboard as it appears (see `GiveawayBanner.keyboard-at`).
+    in property <bool> first;
     callback chosen;
     out property <bool> pointed: press.has-hover || press.has-focus;
     border-radius: Theme.corner-large;
@@ -210,7 +212,7 @@ component GiftCard inherits Rectangle {
     accessible-description: said.all;
     accessible-action-default => { root.chosen(); }
     said := Said { one: root.one; }
-    press := Press { ring-radius: root.border-radius; clicked => { root.chosen(); } }
+    press := Press { ring-radius: root.border-radius; init => { if (root.first) { self.focus(); } } clicked => { root.chosen(); } }
     @children
 }
 
@@ -282,6 +284,12 @@ export component GiveawayBanner inherits Rectangle {
     in property <string> note: @tr("Usually paid, and yours to keep once you have them");
     // A phone's page.
     in property <bool> compact;
+    // The others go beside the first from this width on. (A TV's page is a little narrower,
+    // and has no room for them below.)
+    in property <length> beside-from: 860px;
+    // Which of them has the keyboard as they appear, by its `id`: the one whose page the
+    // person comes back from.
+    in property <string> keyboard-at;
     // Which was chosen, by its `id`; and that all of them were asked for.
     callback chosen(string);
     callback all();
@@ -295,7 +303,7 @@ export component GiveawayBanner inherits Rectangle {
     property <int> count: root.games.length;
     // Its picture above its words, or beside them; and the others under both, or beside.
     property <bool> above: root.across < 520px;
-    property <bool> beside: root.across >= 860px && root.count > 1;
+    property <bool> beside: root.across >= root.beside-from && root.count > 1;
     // Two of them on a wide page: one is no more than the other.
     property <bool> twins: root.beside && root.count == 2;
     // As many as fill whole lines, in one column or two: no place is left empty.
@@ -363,6 +371,7 @@ export component GiveawayBanner inherits Rectangle {
         width: root.lead-w;
         height: root.lead-h;
         one: root.games[0];
+        first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
         picture: root.art(root.games[0], true);
         above: root.above;
         picture-width: root.lead-picture-w;
@@ -374,6 +383,7 @@ export component GiveawayBanner inherits Rectangle {
         width: root.lead-w;
         height: root.lead-h;
         one: root.games[1];
+        first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
         picture: root.art(root.games[1], true);
         picture-width: root.lead-picture-w;
         chosen => { root.chosen(root.games[1].id); }
@@ -384,6 +394,7 @@ export component GiveawayBanner inherits Rectangle {
         width: root.line-w;
         height: root.line-h;
         one: root.games[i + 1];
+        first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
         picture: root.art(root.games[i + 1], false);
         chosen => { root.chosen(root.games[i + 1].id); }
     }
