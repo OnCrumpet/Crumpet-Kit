@@ -1,5 +1,11 @@
 // Everything an app may use, by name: `import { Theme, Button } from "@CrumpetKit";`.
 export { Theme, ThemeColours } from "theme.slint";
+// (Before the widgets: Slint makes Rust of the last component named here, though nothing uses
+// that, and one with an icon in it does not build on Android, where this crate draws nothing.)
+export { Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner } from "giveaways.slint";
+export { SignInCode, SignInPanel } from "sign-in.slint";
+export { Strip, ArtCard, PriceTag } from "cards.slint";
+export { StreamLook, StreamSizes, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "streams.slint";
 export {
     Sounds, SystemKeyboard, Reach, Problem, SafetyPermission, SafetyFact,
     Whole, AppIcon, Chip, SecondRing, ChoiceChip, Press, Button, Waiting, EmptyingLine, ConfirmButton,
@@ -7,7 +13,3 @@ export {
     TextField, SearchField, EmptyState, SafetyMark, SafetyRows, SafetyTally, SummaryLines,
     LimitBanner, Marquee, InstallCorner
 } from "widgets.slint";
-export { SignInCode, SignInPanel } from "sign-in.slint";
-export { Strip, ArtCard, PriceTag } from "cards.slint";
-export { Gifts, Giveaway, GiveawayBanner, TvGiveawayBanner } from "giveaways.slint";
-export { StreamLook, StreamSizes, StreamsHead, StreamCards, TvStreamsHead, TvStreamCards, ToRead, VideosHead, VideosAsk, TvVideosHead, TvVideosAsk } from "streams.slint";
