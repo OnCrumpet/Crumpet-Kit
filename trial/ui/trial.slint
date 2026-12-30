@@ -1,4 +1,4 @@
-import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact } from "@CrumpetKit";
+import { Whole, AppIcon, Theme, Sounds, SystemKeyboard, Reach, Button, ConfirmButton, ChoiceChip, ChipRow, Chip, SearchField, ProgressBar, EmptyState, LimitBanner, InstallCorner, SafetyRows, SafetyFact, Strip, ArtCard } from "@CrumpetKit";
 
 export { Theme, Sounds, SystemKeyboard, Reach }
 
@@ -66,4 +66,70 @@ export component Pictures inherits Window {
     Whole { x: 0px; y: 0px; width: 100px; height: 100px; picture: root.picture; }
     AppIcon { x: 100px; y: 0px; size: 100px; icon: root.picture; }
     AppIcon { x: 200px; y: 0px; size: 80px; icon: root.picture; may-widen: true; }
+}
+
+// Large cards in a row that goes on past the window, as an app puts them there: what stands
+// in the row is asked whether it is the one looked for, and says when the keyboard is on it.
+export component Cards inherits Window {
+    preferred-width: 760px;
+    preferred-height: 520px;
+    background: Theme.bg;
+    in property <bool> phone;
+    in property <length> card: 280px;
+    out property <string> opened;
+    out property <int> pressed;
+    // The page scrolls by this much when a remote comes to a control, before the row hears of
+    // it: a row that is there only sometimes hears of things after the page around it.
+    in property <length> scrolls;
+    property <length> scrolled;
+    property <int> reached: Reach.going-round ? -1 : Reach.tick;
+    changed reached => { if (!Reach.going-round) { root.scrolled = root.scrolls; } }
+    in property <bool> there: true;
+    // An app's way back, heard where nothing in the page has taken the key.
+    out property <int> back;
+    FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.modifiers.alt && event.text == Key.LeftArrow) {
+                root.back += 1;
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            y: -root.scrolled;
+            height: root.height;
+            padding: 24px;
+            spacing: 16px;
+            alignment: start;
+            HorizontalLayout { alignment: start; Button { text: "Above"; } }
+            if root.there : strip := Strip {
+                count: 6;
+                compact: root.phone;
+                // (Beside the pictures, not the words under them.)
+                arrows-at: 90px;
+                for name[i] in ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"] : ArtCard {
+                    property <bool> sought: strip.seeks(self.x, self.width);
+                    changed sought => { if (self.sought) { strip.land(self.x, self.width); } }
+                    property <bool> called: strip.called == i;
+                    changed called => { if (self.called) { self.take-focus(); } }
+                    changed has-focus => { if (self.has-focus) { strip.reached(i, self.x, self.width); } }
+                    width: root.card;
+                    title: name;
+                    maker: "Somebody";
+                    summary: "What it is for, in as many words as it takes to tell, or as many as there is room for.";
+                    facts: "Open source  ·  Sandboxed";
+                    alert: i == 1 ? "No longer maintained" : "";
+                    thought: "★ 4.2 · 1.2k ratings";
+                    figure: "★ 4.2";
+                    price: i == 0 ? "$9.99" : "Free";
+                    was: i == 0 ? "$19.99" : "";
+                    off: i == 0 ? "−50%" : "";
+                    clicked => { root.opened = name; }
+                    Rectangle { width: parent.art-w; height: parent.art-h; border-radius: 8px; background: Theme.surface-2; }
+                }
+            }
+            HorizontalLayout { alignment: start; Button { text: "Below"; clicked => { root.pressed += 1; } } }
+        }
+    }
 }
