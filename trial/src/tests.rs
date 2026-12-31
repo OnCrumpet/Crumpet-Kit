@@ -413,13 +413,21 @@ fn a_sign_in_under_way_is_all_in_sight() {
     // And no other sign-in is begun beside it.
     let begun = window.get_here();
     window.set_answered(true);
-    for tv in [true, false] {
+    for (tv, narrow, answered) in
+        [(true, false, true), (false, false, true), (false, true, true), (true, false, false), (false, false, false)]
+    {
         window.set_tv(tv);
+        window.set_narrow(narrow);
+        window.set_answered(answered);
+        window.set_here_ready(answered);
         settle();
-        assert!(there("One moment…").is_some() && there(waits).is_none());
+        assert_eq!([there("One moment…").is_some(), there(waits).is_some()], [answered, !answered]);
         press("Sign in on this handheld");
-        assert_eq!(window.get_here(), begun, "tv: {tv}");
+        assert_eq!(window.get_here(), begun, "tv {tv}, narrow {narrow}, answered {answered}");
     }
+    window.set_here_ready(true);
+    window.set_answered(true);
+    window.set_narrow(true);
     // Where no other device can be used, no code is shown that would lead nowhere.
     window.set_alone(true);
     for (tv, narrow) in [(true, false), (false, false), (false, true)] {
@@ -453,6 +461,15 @@ fn a_sign_in_takes_the_keyboard_as_it_comes_when_got_about_by_keys() {
         window.window().dispatch_event(WindowEvent::KeyReleased { text });
         settle();
         assert_eq!((window.get_here(), window.get_stopped()), came, "by keys: {by_keys}, here: {can_here}");
+        // The answer comes from the phone while the keyboard is on that button: OK does no
+        // more than it says.
+        window.set_answered(true);
+        settle();
+        let text: slint::SharedString = Key::Return.into();
+        window.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        window.window().dispatch_event(WindowEvent::KeyReleased { text });
+        settle();
+        assert_eq!(window.get_here(), came.0, "once it is answered");
     }
 }
 

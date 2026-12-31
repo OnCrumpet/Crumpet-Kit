@@ -178,7 +178,7 @@ export component SoundLine inherits Rectangle {
         // taken for the page's text field.)
         focus-on-tab-navigation: !Reach.going-round;
         key-pressed(event) => {
-            if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+            if (root.enabled && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
                 root.sought(clamp(root.value + (event.text == Key.RightArrow ? 0.02 : -0.02), 0, 1));
                 return accept;
             }

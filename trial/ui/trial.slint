@@ -69,6 +69,7 @@ export component SigningIn inherits Window {
     in property <bool> can-here: true;
     in property <bool> by-keys;
     in property <bool> answered;
+    in property <bool> here-ready: true;
     in property <image> code;
     in property <string> letters;
     in property <string> lines;
@@ -92,6 +93,7 @@ export component SigningIn inherits Window {
             lines: root.lines;
             sealed: true;
             answered: root.answered;
+            here-ready: root.here-ready;
             about: root.alone ? "No other device can reach this one." : "";
             stop-name: "Stop waiting for the shop";
             here => { root.here += 1; }

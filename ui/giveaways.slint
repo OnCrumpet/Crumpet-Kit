@@ -295,7 +295,8 @@ export component GiveawayBanner inherits Rectangle {
     in property <length> beside-from: 860px;
     // Which of them has the keyboard as they appear, by its `id`: the one whose page the
     // person comes back from. It gets it once: they are made anew as the page changes its shape,
-    // when the keyboard may be elsewhere.
+    // when the keyboard may be elsewhere. (Nobody hears of a card that goes, so one that had the
+    // keyboard then does not have it again: where it is by now cannot be told from here.)
     in property <string> keyboard-at;
     property <string> given;
     changed keyboard-at => { if (root.keyboard-at == "") { root.given = ""; } }

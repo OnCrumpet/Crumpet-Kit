@@ -322,8 +322,9 @@ export component Press inherits Rectangle {
         focus-on-click: false;
         focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y - root.page-scrolled, root.width, root.height); }
         key-pressed(event) => {
+            // (One that has the keyboard keeps it as it is switched off.)
             if (event.text == Key.Return || event.text == " ") {
-                if (!event.repeat) { root.clicked(); }
+                if (root.enabled && !event.repeat) { root.clicked(); }
                 return accept;
             }
             reject
@@ -391,8 +392,9 @@ export component Button inherits Rectangle {
         focus-on-click: false;
         focus-gained => { Reach.to(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
         key-pressed(event) => {
+            // (One that has the keyboard keeps it as it is switched off.)
             if (event.text == Key.Return || event.text == " ") {
-                if (!event.repeat) { root.clicked(); }
+                if (root.enabled && !event.repeat) { root.clicked(); }
                 return accept;
             }
             reject

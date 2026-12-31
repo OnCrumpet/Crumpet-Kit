@@ -158,14 +158,9 @@ export component SignInPanel inherits VerticalLayout {
         Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; }
     }
     if !root.tv && root.last != "" : Told { text: root.last; font-size: Theme.text-label; }
-    // (Beside each other they are wider than a phone in many languages.)
-    if !root.tv && !root.narrow : HorizontalLayout {
-        alignment: start;
-        spacing: 10px;
-        if root.can-here : Button { primary: true; text: root.here-text; enabled: root.here-ready && !root.answered; clicked => { root.here(); } }
-        Button { text: @tr("Stop waiting"); accessible-label: root.stop-name; clicked => { root.stop(); } }
-    }
-    if !root.tv && root.narrow : VerticalLayout {
+    // (Beside each other they are wider than a phone in many languages: then the second goes
+    // under the first.)
+    if !root.tv : FlexboxLayout {
         spacing: 10px;
         if root.can-here : Button { primary: true; text: root.here-text; enabled: root.here-ready && !root.answered; clicked => { root.here(); } }
         Button { text: @tr("Stop waiting"); accessible-label: root.stop-name; clicked => { root.stop(); } }
