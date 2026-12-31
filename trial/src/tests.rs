@@ -388,9 +388,26 @@ fn a_sign_in_under_way_is_all_in_sight() {
         assert_eq!(letters.0.y > code.0.y + code.1.height, narrow);
         assert_eq!(stop.0.x + stop.1.width < code.0.x, tv, "on a TV what is pressed is on the left");
         assert_eq!(stop.0.y > code.0.y + code.1.height, !tv);
-        // Both beside each other are wider than a phone in many languages.
-        let sign_in = place(sign_in);
-        assert_eq!(stop.0.y >= sign_in.0.y + sign_in.1.height, tv || narrow, "at {width} wide");
+        if tv {
+            let sign_in = place(sign_in);
+            assert!(stop.0.y >= sign_in.0.y + sign_in.1.height);
+        }
+    }
+    // Both buttons beside each other are wider than a phone in many languages: then the
+    // second goes under the first. (How wide the words are depends on the font there is.)
+    let buttons = || (place("Sign in on this device"), place("Stop waiting for the shop"));
+    window.set_narrow(false);
+    window.window().set_size(slint::LogicalSize::new(760.0, 780.0));
+    settle();
+    let (sign_in, stop) = buttons();
+    let both = 24.0 + sign_in.1.width + 10.0 + stop.1.width + 24.0;
+    window.set_narrow(true);
+    for (width, under) in [(both + 1.0, false), (both - 1.0, true)] {
+        window.window().set_size(slint::LogicalSize::new(width, 780.0));
+        settle();
+        let (sign_in, stop) = buttons();
+        assert_eq!(stop.0.y >= sign_in.0.y + sign_in.1.height, under, "at {width} wide");
+        assert!(stop.0.x + stop.1.width <= width, "at {width} wide");
     }
     let press = |label: &str| there(label).unwrap().invoke_accessible_default_action();
     press("Sign in on this device");
