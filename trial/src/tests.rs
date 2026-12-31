@@ -376,7 +376,8 @@ fn a_sign_in_under_way_is_all_in_sight() {
         window.set_narrow(narrow);
         window.window().set_size(slint::LogicalSize::new(width, height));
         settle();
-        let here = ["Sign in on this TV", "Stop waiting for the shop", CODE, LETTERS, waits, how];
+        let sign_in = if tv { "Sign in on this TV" } else { "Sign in on this device" };
+        let here = [sign_in, "Stop waiting for the shop", CODE, LETTERS, waits, how];
         for label in here {
             let (at, size) = place(label);
             assert!(at.x >= 0.0 && at.x + size.width <= width, "{label:?} at {width} wide");
@@ -387,9 +388,12 @@ fn a_sign_in_under_way_is_all_in_sight() {
         assert_eq!(letters.0.y > code.0.y + code.1.height, narrow);
         assert_eq!(stop.0.x + stop.1.width < code.0.x, tv, "on a TV what is pressed is on the left");
         assert_eq!(stop.0.y > code.0.y + code.1.height, !tv);
+        // Both beside each other are wider than a phone in many languages.
+        let sign_in = place(sign_in);
+        assert_eq!(stop.0.y >= sign_in.0.y + sign_in.1.height, tv || narrow, "at {width} wide");
     }
     let press = |label: &str| there(label).unwrap().invoke_accessible_default_action();
-    press("Sign in on this TV");
+    press("Sign in on this device");
     assert_eq!((window.get_here(), window.get_stopped()), (1, 0));
     press("Stop waiting for the shop");
     assert_eq!((window.get_here(), window.get_stopped()), (1, 1));
@@ -397,14 +401,25 @@ fn a_sign_in_under_way_is_all_in_sight() {
     let sealed = |on: &str| {
         format!("What your phone sends is sealed with a key made from this code, which only this {on} has: enter it nowhere else. Both must be on the same home network.")
     };
-    assert!(there(&sealed("TV")).is_some() && there(&sealed("handheld")).is_none());
+    let said = || ["TV", "handheld", "device"].map(|on| there(&sealed(on)).is_some());
+    assert_eq!(said(), [false, false, true]);
+    window.set_tv(true);
+    settle();
+    assert_eq!(said(), [true, false, false]);
     window.set_handheld(true);
     settle();
-    assert!(there(&sealed("TV")).is_none() && there(&sealed("handheld")).is_some());
+    assert_eq!(said(), [false, true, false]);
     // The answer is there: nothing is waited for any more, whatever is still shown.
+    // And no other sign-in is begun beside it.
+    let begun = window.get_here();
     window.set_answered(true);
-    settle();
-    assert!(there("One moment…").is_some() && there(waits).is_none());
+    for tv in [true, false] {
+        window.set_tv(tv);
+        settle();
+        assert!(there("One moment…").is_some() && there(waits).is_none());
+        press("Sign in on this handheld");
+        assert_eq!(window.get_here(), begun, "tv: {tv}");
+    }
     // Where no other device can be used, no code is shown that would lead nowhere.
     window.set_alone(true);
     for (tv, narrow) in [(true, false), (false, false), (false, true)] {
@@ -902,6 +917,28 @@ fn the_keyboard_comes_back_to_the_one_that_was_opened() {
             );
         }
     }
+    // Once: made anew as the page changes its shape, it does not take the keyboard from where
+    // it is by then. It has it again when the person comes back again.
+    let page = Given::new().unwrap();
+    page.show().unwrap();
+    page.window().set_size(slint::LogicalSize::new(1000.0, 600.0));
+    let presses = |games: usize| {
+        page.set_games(given_away(games));
+        settle();
+        page.set_chosen("".into());
+        let text: slint::SharedString = slint::platform::Key::Return.into();
+        page.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+        page.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+        settle();
+        page.get_chosen().to_string()
+    };
+    page.set_keyboard_at("id1".into());
+    assert_eq!(presses(4), "id1");
+    assert_eq!(presses(2), "", "made anew, as one of the two large ones");
+    page.set_keyboard_at("".into());
+    settle();
+    page.set_keyboard_at("id1".into());
+    assert_eq!(presses(4), "id1");
     let page = Given::new().unwrap();
     page.show().unwrap();
     page.window().set_size(slint::LogicalSize::new(850.0, 540.0));

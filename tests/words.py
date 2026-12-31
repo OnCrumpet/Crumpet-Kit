@@ -1,6 +1,7 @@
 """What scripts/words.py takes for text a person is shown. Run by words.rs beside this,
 or by itself: python3 tests/words.py"""
-import os, sys, tempfile, unittest
+import contextlib, io, json, os, sys, tempfile, unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
@@ -53,6 +54,48 @@ class Gathering(unittest.TestCase):
     def test_a_gap_says_by_its_name_that_it_takes_a_word_of_ours(self):
         source = 'a = "New version {age}, {}."; b = "{name} is here";'
         self.assertEqual(gathered(source, fills={"age": ["today"]}), {"New version {}, {}.": ["today"]})
+
+
+def an_app(own_words):
+    """An app with a Play of its own beside the shared one, with these translations into
+    German: its .po file, and what was said of its words."""
+    with tempfile.TemporaryDirectory() as folder:
+        def put(name, text):
+            path = os.path.join(folder, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(text)
+            return path
+
+        app = put("app.slint", 'component Game {\n    text: @tr("Play");\n    other: @tr("Stop");\n}\n')
+        kit = put("kit.slint", 'component SongButton {\n    text: @tr("Play");\n    other: @tr("Stop");\n}\n')
+        put("shared/en.json", json.dumps({"interface": ["Play", "Stop"], "counted": [["{n} viewer", "{n} viewers"]], "messages": ["done"]}))
+        put("shared/de.json", json.dumps({"Play": "Abspielen", "Stop": "Halt", "done": "fertig"}))
+        put("i18n/de.json", json.dumps(own_words))
+        said = io.StringIO()
+        with mock.patch.dict(words.LANGUAGES, {"de": words.LANGUAGES["de"]}, clear=True), contextlib.redirect_stdout(said):
+            uses = {"slint": [kit], "i18n": os.path.join(folder, "shared")}
+            words.gather(folder, os.path.join(folder, "i18n"), [app], ["done"], [], package="app", uses=uses)
+        with open(os.path.join(folder, "i18n/po/de/LC_MESSAGES/app.po"), encoding="utf-8") as file:
+            return file.read(), said.getvalue()
+
+
+class Shared(unittest.TestCase):
+    def test_an_app_and_what_is_shared_each_keep_their_own_word(self):
+        po, said = an_app({"Play": "Spielen"})
+        for context, text, translated in (
+            ("Game", "Play", "Spielen"),
+            ("SongButton", "Play", "Abspielen"),
+            # One without a word of the app's own has the shared one in both.
+            ("Game", "Stop", "Halt"),
+            ("SongButton", "Stop", "Halt"),
+        ):
+            self.assertIn(f'msgctxt "{context}"\nmsgid "{text}"\nmsgstr "{translated}"\n', po)
+        self.assertNotIn("no longer used", said)
+
+    def test_the_same_word_again_and_another_for_what_the_shared_code_says_are_left_over(self):
+        for left in ({"Stop": "Halt"}, {"done": "erledigt"}, {"Gone": "Weg"}):
+            self.assertIn("1 no longer used", an_app(left)[1], left)
 
 
 if __name__ == "__main__":

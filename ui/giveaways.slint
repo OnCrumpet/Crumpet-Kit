@@ -202,6 +202,7 @@ component GiftCard inherits Rectangle {
     in property <Giveaway> one;
     // It has the keyboard as it appears (see `GiveawayBanner.keyboard-at`).
     in property <bool> first;
+    callback took;
     callback chosen;
     out property <bool> pointed: press.has-hover || press.has-focus;
     out property <bool> has-keyboard: press.has-focus;
@@ -215,7 +216,7 @@ component GiftCard inherits Rectangle {
     accessible-description: said.all;
     accessible-action-default => { root.chosen(); }
     said := Said { one: root.one; }
-    press := Press { ring-radius: root.border-radius; init => { if (root.first) { self.focus(); } } clicked => { root.chosen(); } }
+    press := Press { ring-radius: root.border-radius; init => { if (root.first) { self.focus(); root.took(); } } clicked => { root.chosen(); } }
     @children
 }
 
@@ -293,8 +294,11 @@ export component GiveawayBanner inherits Rectangle {
     // and has no room for them below.)
     in property <length> beside-from: 860px;
     // Which of them has the keyboard as they appear, by its `id`: the one whose page the
-    // person comes back from.
+    // person comes back from. It gets it once: they are made anew as the page changes its shape,
+    // when the keyboard may be elsewhere.
     in property <string> keyboard-at;
+    property <string> given;
+    changed keyboard-at => { if (root.keyboard-at == "") { root.given = ""; } }
     // Which was chosen, by its `id`; and that all of them were asked for.
     callback chosen(string);
     callback all();
@@ -378,7 +382,8 @@ export component GiveawayBanner inherits Rectangle {
         width: root.lead-w;
         height: root.lead-h;
         one: root.games[0];
-        first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
+        first: root.keyboard-at != root.given && root.keyboard-at == self.one.id;
+        took => { root.given = self.one.id; }
         picture: root.art(root.games[0], true);
         above: root.above;
         picture-width: root.lead-picture-w;
@@ -390,7 +395,8 @@ export component GiveawayBanner inherits Rectangle {
         width: root.lead-w;
         height: root.lead-h;
         one: root.games[1];
-        first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
+        first: root.keyboard-at != root.given && root.keyboard-at == self.one.id;
+        took => { root.given = self.one.id; }
         picture: root.art(root.games[1], true);
         picture-width: root.lead-picture-w;
         chosen => { root.by-keyboard = self.has-keyboard; root.chosen(root.games[1].id); }
@@ -401,7 +407,8 @@ export component GiveawayBanner inherits Rectangle {
         width: root.line-w;
         height: root.line-h;
         one: root.games[i + 1];
-        first: root.keyboard-at != "" && root.keyboard-at == self.one.id;
+        first: root.keyboard-at != root.given && root.keyboard-at == self.one.id;
+        took => { root.given = self.one.id; }
         picture: root.art(root.games[i + 1], false);
         chosen => { root.by-keyboard = self.has-keyboard; root.chosen(root.games[i + 1].id); }
     }

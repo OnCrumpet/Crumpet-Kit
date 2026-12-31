@@ -69,7 +69,7 @@ component Beside inherits VerticalLayout {
 export component SignInPanel inherits VerticalLayout {
     in property <bool> tv;
     in property <bool> narrow;
-    // "this handheld" in place of "this TV".
+    // What this device is called: a TV, a handheld, or else a device.
     in property <bool> handheld;
     // Empty until there is one.
     in property <image> code;
@@ -97,7 +97,9 @@ export component SignInPanel inherits VerticalLayout {
     in property <string> last;
     // Whether it can be done on this device too, and what the button for it says.
     in property <bool> can-here;
-    in property <string> here-text: root.handheld ? @tr("Sign in on this handheld") : @tr("Sign in on this TV");
+    in property <string> here-text: root.handheld ? @tr("Sign in on this handheld") : root.tv ? @tr("Sign in on this TV") : @tr("Sign in on this device");
+    // Not while another sign-in here is under way. (Nor once one is answered.)
+    in property <bool> here-ready: true;
     // For who does not see which sign-in the button is under: "Stop waiting for GOG".
     in property <string> stop-name: @tr("Stop waiting");
     // The first button has the keyboard as the panel comes, for an app got about by a remote.
@@ -108,7 +110,8 @@ export component SignInPanel inherits VerticalLayout {
     property <string> is-doing: root.code.width == 0 || root.answered ? @tr("One moment…") : root.doing != "" ? root.doing : @tr("Waiting for you. This page updates by itself.");
     property <string> is-note: root.note != "" || !root.sealed ? root.note
         : root.handheld ? @tr("What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.")
-        : @tr("What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.");
+        : root.tv ? @tr("What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.")
+        : @tr("What your phone sends is sealed with a key made from this code, which only this device has: enter it nowhere else. Both must be on the same home network.");
     spacing: 14px;
     if root.tv : HorizontalLayout {
         spacing: 28px;
@@ -119,6 +122,7 @@ export component SignInPanel inherits VerticalLayout {
             if root.can-here : Button {
                 primary: true;
                 text: root.here-text;
+                enabled: root.here-ready && !root.answered;
                 init => { if (root.by-keys) { self.focus(); } }
                 clicked => { root.here(); }
             }
@@ -154,10 +158,16 @@ export component SignInPanel inherits VerticalLayout {
         Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; }
     }
     if !root.tv && root.last != "" : Told { text: root.last; font-size: Theme.text-label; }
-    if !root.tv : HorizontalLayout {
+    // (Beside each other they are wider than a phone in many languages.)
+    if !root.tv && !root.narrow : HorizontalLayout {
         alignment: start;
         spacing: 10px;
-        if root.can-here : Button { primary: true; text: root.here-text; clicked => { root.here(); } }
+        if root.can-here : Button { primary: true; text: root.here-text; enabled: root.here-ready && !root.answered; clicked => { root.here(); } }
+        Button { text: @tr("Stop waiting"); accessible-label: root.stop-name; clicked => { root.stop(); } }
+    }
+    if !root.tv && root.narrow : VerticalLayout {
+        spacing: 10px;
+        if root.can-here : Button { primary: true; text: root.here-text; enabled: root.here-ready && !root.answered; clicked => { root.here(); } }
         Button { text: @tr("Stop waiting"); accessible-label: root.stop-name; clicked => { root.stop(); } }
     }
 }
