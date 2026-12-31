@@ -1,0 +1,168 @@
+// Signing in with another device: a code to scan, a page to open with the letters to enter
+// there, and what is being waited for. Which account it is for, and what becomes of the
+// sign-in, the app says: nothing here knows a shop or a server.
+import { Theme } from "theme.slint";
+import { Button, Busy } from "widgets.slint";
+
+// The code to scan, on white in a dark look too: many cameras read no other. A wait until
+// there is one.
+export component SignInCode inherits Rectangle {
+    in property <image> code;
+    in property <string> name: @tr("QR code to scan with your phone's camera");
+    in property <length> size: 216px;
+    width: root.size;
+    height: root.size;
+    border-radius: Theme.corner-large;
+    background: white;
+    accessible-role: image;
+    accessible-label: root.name;
+    if root.code.width > 0 : Image {
+        width: root.size - 16px;
+        height: root.size - 16px;
+        source: root.code;
+        image-rendering: pixelated;
+        accessible-role: none;
+    }
+    if root.code.width == 0 : Busy { width: root.size - 96px; }
+}
+
+component Told inherits Text {
+    color: Theme.text-dim;
+    font-size: Theme.text-body;
+    wrap: word-wrap;
+}
+
+// What is beside the code: how to use it, the letters, and how far it has got.
+component Beside inherits VerticalLayout {
+    in property <string> how;
+    in property <string> letters;
+    in property <string> lines;
+    in property <string> doing;
+    in property <string> note;
+    alignment: center;
+    spacing: 8px;
+    if root.how != "" : Told { text: root.how; }
+    if root.letters != "" : Text {
+        text: root.lines;
+        color: Theme.text;
+        font-size: Theme.text-heading;
+        font-weight: 800;
+        letter-spacing: 1px;
+        accessible-label: @tr("Sign-in code {}", root.letters);
+    }
+    Text {
+        text: root.doing;
+        color: Theme.text;
+        font-size: Theme.text-label;
+        font-weight: 600;
+        wrap: word-wrap;
+        // (Read out as it changes: the person is looking at the other device.)
+        accessible-live-region: polite;
+    }
+    if root.note != "" : Told { text: root.note; font-size: Theme.text-label; }
+}
+
+// A sign-in under way. On a TV what can be pressed is on the left and what there is to know
+// on the right. Elsewhere one is under the other, and in a narrow window the letters are
+// under the code. On a TV give it the page to itself: nothing scrolls to a code that is
+// further down.
+export component SignInPanel inherits VerticalLayout {
+    in property <bool> tv;
+    in property <bool> narrow;
+    // What this device is called: a TV, a handheld, or else a device.
+    in property <bool> handheld;
+    // Empty until there is one.
+    in property <image> code;
+    in property <string> code-name: @tr("QR code to scan with your phone's camera");
+    // The page to open on another device, without its https://.
+    in property <string> page;
+    // How to use the code, and how far it has got, in words of the app's own. Empty for the
+    // usual ones: those are said here and not in a global, whose words an app has in English
+    // only.
+    in property <string> how;
+    in property <string> doing;
+    // What the other device sends is sealed with the code: that is said, and what follows.
+    in property <bool> sealed;
+    // The answer is there, and is being gone through.
+    in property <bool> answered;
+    // The letters to enter there, and the same in the lines they are shown in: long ones
+    // broken where a group ends.
+    in property <string> letters;
+    in property <string> lines: root.letters;
+    in property <string> note;
+    // What is said first, and in place of the code where no other device can be used.
+    in property <string> about;
+    in property <bool> alone;
+    // What is said last, under the code.
+    in property <string> last;
+    // Whether it can be done on this device too, and what the button for it says.
+    in property <bool> can-here;
+    in property <string> here-text: root.handheld ? @tr("Sign in on this handheld") : root.tv ? @tr("Sign in on this TV") : @tr("Sign in on this device");
+    // Not while another sign-in here is under way. (Nor once one is answered.)
+    in property <bool> here-ready: true;
+    // For who does not see which sign-in the button is under: "Stop waiting for GOG".
+    in property <string> stop-name: @tr("Stop waiting");
+    // The first button has the keyboard as the panel comes, for an app got about by a remote.
+    in property <bool> by-keys;
+    callback here();
+    callback stop();
+    property <string> is-how: root.how != "" ? root.how : root.letters == "" ? "" : @tr("Scan this with your phone, or open {} and enter this code:", root.page);
+    property <string> is-doing: root.code.width == 0 || root.answered ? @tr("One moment…") : root.doing != "" ? root.doing : @tr("Waiting for you. This page updates by itself.");
+    property <string> is-note: root.note != "" || !root.sealed ? root.note
+        : root.handheld ? @tr("What your phone sends is sealed with a key made from this code, which only this handheld has: enter it nowhere else. Both must be on the same home network.")
+        : root.tv ? @tr("What your phone sends is sealed with a key made from this code, which only this TV has: enter it nowhere else. Both must be on the same home network.")
+        : @tr("What your phone sends is sealed with a key made from this code, which only this device has: enter it nowhere else. Both must be on the same home network.");
+    spacing: 14px;
+    if root.tv : HorizontalLayout {
+        spacing: 28px;
+        VerticalLayout {
+            width: 300px;
+            alignment: start;
+            spacing: 10px;
+            if root.can-here : Button {
+                primary: true;
+                text: root.here-text;
+                enabled: root.here-ready && !root.answered;
+                init => { if (root.by-keys) { self.focus(); } }
+                clicked => { root.here(); }
+            }
+            Button {
+                text: @tr("Stop waiting");
+                accessible-label: root.stop-name;
+                init => { if (root.by-keys && !root.can-here) { self.focus(); } }
+                clicked => { root.stop(); }
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            spacing: 14px;
+            if root.about != "" : Told { text: root.about; }
+            if !root.alone : HorizontalLayout {
+                spacing: 18px;
+                VerticalLayout { alignment: start; SignInCode { code: root.code; name: root.code-name; } }
+                Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; horizontal-stretch: 1; }
+            }
+            if root.last != "" : Told { text: root.last; font-size: Theme.text-label; }
+        }
+    }
+    if !root.tv && root.about != "" : Told { text: root.about; }
+    if !root.tv && !root.alone && !root.narrow : HorizontalLayout {
+        spacing: 18px;
+        VerticalLayout { alignment: start; SignInCode { code: root.code; name: root.code-name; } }
+        Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; horizontal-stretch: 1; }
+    }
+    if !root.tv && !root.alone && root.narrow : VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout { alignment: start; SignInCode { code: root.code; name: root.code-name; } }
+        Beside { how: root.is-how; letters: root.letters; lines: root.lines; doing: root.is-doing; note: root.is-note; }
+    }
+    if !root.tv && root.last != "" : Told { text: root.last; font-size: Theme.text-label; }
+    // (Beside each other they are wider than a phone in many languages: then the second goes
+    // under the first.)
+    if !root.tv : FlexboxLayout {
+        spacing: 10px;
+        if root.can-here : Button { primary: true; text: root.here-text; enabled: root.here-ready && !root.answered; clicked => { root.here(); } }
+        Button { text: @tr("Stop waiting"); accessible-label: root.stop-name; clicked => { root.stop(); } }
+    }
+}

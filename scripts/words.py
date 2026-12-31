@@ -178,11 +178,12 @@ def po_text(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
-def po_for(code, translations, interface):
+def po_for(code, translations, interface, others={}, own=()):
+    """`others`: the translations of what `own` does not hold, which is said elsewhere."""
     name, rule, forms = LANGUAGES[code]
     out = ['msgid ""', 'msgstr ""', f'"Language: {code}\\n"', '"Content-Type: text/plain; charset=UTF-8\\n"', f'"Plural-Forms: {rule}\\n"', ""]
     for context, text, plural in interface:
-        translated = translations.get(text)
+        translated = (others if own and (context, text, plural) not in own else translations).get(text)
         if plural:
             if not (isinstance(translated, list) and len(translated) == forms):
                 continue
@@ -222,6 +223,8 @@ def gather(root, i18n, slint, messages, counted, package=None, uses=None, filled
             raise SystemExit("filled into messages and not a message itself: " + ", ".join(unknown))
     wanted = {os.path.join(i18n, "en.json"): json.dumps(english, ensure_ascii=False, indent=1) + "\n"}
     every = set(ui) | set(said) | counts
+    there = json.load(open(os.path.join(uses["i18n"], "en.json"), encoding="utf-8")) if uses else {}
+    said_there = set(there.get("messages", [])) | {one for one, _ in there.get("counted", [])}
     problems = []
     for code in LANGUAGES:
         path = os.path.join(i18n, code + ".json")
@@ -234,8 +237,13 @@ def gather(root, i18n, slint, messages, counted, package=None, uses=None, filled
                 problems.append(f"{code}: {text!r} needs {LANGUAGES[code][2] if text in counts else 'one'} form(s)")
         known = json.load(open(os.path.join(uses["i18n"], code + ".json"), encoding="utf-8")) if uses else {}
         missing = sorted(every - set(translations) - set(known))
-        # (A text that is translated where it is shared is not translated here again.)
-        stale = sorted(set(translations) - (every - set(known)))
+        # A text that is translated where it is shared is not translated here again, unless the
+        # app means something else by it: "Play" is said of a game in one, of a song in another.
+        # The app's word is then for its own .slint files and messages, and the shared parts
+        # keep theirs. (Nobody notices here that a shared word means something else in the app:
+        # its own is added by hand.) What the shared code says itself has one translation: a
+        # message is found by its text alone, whoever says it.
+        stale = sorted(t for t, words in translations.items() if t not in every or known.get(t) == words or t in said_there)
         if missing or stale:
             problems.append(f"{code}: {len(missing)} not translated, {len(stale)} no longer used")
             problems += [f"    {text!r}" for text in (missing + stale)[:10]]
@@ -243,7 +251,7 @@ def gather(root, i18n, slint, messages, counted, package=None, uses=None, filled
         # at the end, any two changes that added one were in conflict in every language.
         wanted[path] = json.dumps(dict(sorted(translations.items())), ensure_ascii=False, indent=1) + "\n"
         if package:
-            wanted[os.path.join(i18n, "po", code, "LC_MESSAGES", package + ".po")] = po_for(code, {**known, **translations}, interface)
+            wanted[os.path.join(i18n, "po", code, "LC_MESSAGES", package + ".po")] = po_for(code, {**known, **translations}, interface, known, own)
     changed = []
     for path, text in wanted.items():
         if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:

@@ -106,7 +106,8 @@ fn parts(pattern: &str) -> Vec<String> {
     parts
 }
 
-/// A language's translations: the shared ones, then the app's own, which win.
+/// A language's translations: the shared ones, then the app's own, which win. (What the
+/// shared code itself says has no other in an app: `scripts/words.py` sees to that.)
 fn load(code: &str) -> Catalog {
     let (code, _, shared) = LANGUAGES.iter().find(|(known, _, _)| *known == code).copied().unwrap_or(LANGUAGES[0]);
     let app = APP.get();

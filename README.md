@@ -10,7 +10,7 @@ things is [Crumpet Fetch](https://github.com/OnCrumpet/Crumpet-Fetch).
 
 | Where | What |
 |---|---|
-| `ui/` | Colours and sizes (`theme.slint`), buttons, chips, fields and marks (`widgets.slint`), large cards, prices and the row they stand in (`cards.slint`), games given away (`giveaways.slint`), who streams a game and its videos (`streams.slint`), and what plays sound (`listen.slint`): the bar, tiles and episodes. `kit.slint` lists what an app may use |
+| `ui/` | Colours and sizes (`theme.slint`), buttons, chips, fields and marks (`widgets.slint`), a sign-in on another device (`sign-in.slint`), large cards, prices and the row they stand in (`cards.slint`), games given away (`giveaways.slint`), who streams a game and its videos (`streams.slint`), and what plays sound (`listen.slint`): the bar, tiles and episodes. `kit.slint` lists what an app may use |
 | `src/` | The Rust side: languages, keyboard, controller, sounds, lists, one window at a time |
 | `i18n/` | The words of what is here, in each language |
 | `scripts/` | `i18n.py` checks those; `words.py` is what each app's own script uses |
