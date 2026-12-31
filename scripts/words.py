@@ -234,8 +234,9 @@ def gather(root, i18n, slint, messages, counted, package=None, uses=None, filled
                 problems.append(f"{code}: {text!r} needs {LANGUAGES[code][2] if text in counts else 'one'} form(s)")
         known = json.load(open(os.path.join(uses["i18n"], code + ".json"), encoding="utf-8")) if uses else {}
         missing = sorted(every - set(translations) - set(known))
-        # (A text that is translated where it is shared is not translated here again.)
-        stale = sorted(set(translations) - (every - set(known)))
+        # (A text that is translated where it is shared is not translated here again, unless the
+        # app means something else by it: "Play" is said of a game in one, of a song in another.)
+        stale = sorted(text for text, own_words in translations.items() if text not in every or known.get(text) == own_words)
         if missing or stale:
             problems.append(f"{code}: {len(missing)} not translated, {len(stale)} no longer used")
             problems += [f"    {text!r}" for text in (missing + stale)[:10]]
